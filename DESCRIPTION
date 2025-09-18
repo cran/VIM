@@ -1,5 +1,5 @@
 Package: VIM
-Version: 6.2.2
+Version: 6.2.6
 Title: Visualization and Imputation of Missing Values
 Authors@R: c(
   person("Matthias", "Templ", email = "matthias.templ@gmail.com", role = c("aut","cre")),
@@ -8,11 +8,12 @@ Authors@R: c(
   person("Gregor", "de Cillia", email = "gregor.decillia@statistik.gv.at", role = c("aut")),
   person("Bernd", "Prantner", role = c("ctb")),
   person("Wolfgang", "Rannetbauer", role = c("aut")))
-Depends: R (>= 3.5.0),colorspace,grid
-Imports: car, grDevices, magrittr, robustbase, stats, sp,
-        vcd,MASS,nnet,e1071,methods,Rcpp,utils,graphics,laeken,ranger,
+Depends: R (>= 4.1.0),colorspace,grid
+Imports: car, grDevices, robustbase, stats, sp, vcd, nnet, e1071,
+        methods, Rcpp, utils, graphics, laeken, ranger, MASS, xgboost,
         data.table(>= 1.9.4)
-Suggests: dplyr, tinytest, knitr, rmarkdown, reactable, covr, withr
+Suggests: dplyr, tinytest, knitr, mgcv, rmarkdown, reactable, covr,
+        withr, pdist, enetLTS, robmixglm, stringr
 Description: New tools for the visualization of missing and/or imputed values
     are introduced, which can be used for exploring the data and the structure of
     the missing and/or imputed values. Depending on this structure of the missing
@@ -28,16 +29,17 @@ License: GPL (>= 2)
 URL: https://github.com/statistikat/VIM
 Repository: CRAN
 LinkingTo: Rcpp
-RoxygenNote: 7.1.2
+RoxygenNote: 7.3.2
 Encoding: UTF-8
 VignetteBuilder: knitr
 NeedsCompilation: yes
-Packaged: 2022-08-23 14:44:03 UTC; alex
+Packaged: 2025-09-17 14:04:34 UTC; matthias
 Author: Matthias Templ [aut, cre],
-  Alexander Kowarik [aut] (<https://orcid.org/0000-0001-8598-4130>),
+  Alexander Kowarik [aut] (ORCID:
+    <https://orcid.org/0000-0001-8598-4130>),
   Andreas Alfons [aut],
   Gregor de Cillia [aut],
   Bernd Prantner [ctb],
   Wolfgang Rannetbauer [aut]
 Maintainer: Matthias Templ <matthias.templ@gmail.com>
-Date/Publication: 2022-08-25 12:12:42 UTC
+Date/Publication: 2025-09-18 05:10:48 UTC

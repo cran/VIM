@@ -4,7 +4,6 @@
 #' @import sp
 #' @import stats
 #' @import methods
-#' @import MASS
 #' @import nnet
 #' @import e1071
 #' @import grid
@@ -20,6 +19,7 @@
 #' @importFrom graphics polygon rect strheight strwidth text title
 #' @importFrom utils capture.output flush.console head
 #' @importFrom ranger ranger importance
+#' @importFrom MASS stepAIC lqs polr rlm
 #' @useDynLib VIM
 NULL
 
@@ -596,15 +596,15 @@ NULL
 #' handling of the plot methods.  In addition, `VIM` can be used for data
 #' from essentially any field.
 #'
-#' \tabular{ll}{ Package: \tab VIM\cr Version: \tab 3.0.3\cr Date: \tab
-#' 2013-01-09\cr Depends: \tab R (>= 2.10),e1071,car, colorspace, nnet,
-#' robustbase, tcltk, tkrplot, sp, vcd, Rcpp\cr Imports: \tab car, colorspace,
-#' grDevices, robustbase, stats, tcltk, sp, utils, vcd\cr License: \tab GPL (>=
-#' 2)\cr URL: \tab http://cran.r-project.org/package=VIM\cr }
-#'
+#' @title The VIM Package
 #' @name VIM-package
 #' @aliases VIM-package VIM
-#' @docType package
+#' @description
+#' VIM provides tools for visualization, imputation, and exploration of missing 
+#' and multivariate data.
+#' @details
+#' This package includes advanced imputation methods, robust statistics, 
+#' and tools for data preprocessing and diagnostics.
 #' @author Matthias Templ, Andreas Alfons, Alexander Kowarik, Bernd Prantner
 #'
 #' Maintainer: Matthias Templ <templ@@tuwien.ac.at>

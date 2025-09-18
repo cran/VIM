@@ -1,4 +1,4 @@
-## ---- include = FALSE---------------------------------------------------------
+## ----include = FALSE----------------------------------------------------------
 knitr::opts_chunk$set(
   collapse = TRUE,
   comment = "#>",
@@ -8,7 +8,6 @@ knitr::opts_chunk$set(
 
 ## ----setup, message=F---------------------------------------------------------
 library(VIM)
-library(magrittr)
 dataset <- sleep[, c("Dream", "NonD", "BodyWgt", "Span")]
 dataset$BodyWgt <- log(dataset$BodyWgt)
 dataset$Span <- log(dataset$Span)
@@ -21,12 +20,12 @@ sapply(dataset, function(x) sum(is.na(x)))
 imp_irmi <- irmi(dataset)
 aggr(imp_irmi, delimiter = "_imp")
 
-## ---- fig.height=5------------------------------------------------------------
-imp_irmi[, c("NonD", "BodyWgt", "NonD_imp")] %>% 
+## ----fig.height=5-------------------------------------------------------------
+imp_irmi[, c("NonD", "BodyWgt", "NonD_imp")] |> 
   marginplot(delimiter = "_imp")
 
-## ---- fig.height=5------------------------------------------------------------
-imp_irmi[, c("Span", "BodyWgt", "Span_imp")] %>% 
+## ----fig.height=5-------------------------------------------------------------
+imp_irmi[, c("Span", "BodyWgt", "Span_imp")] |> 
   marginplot(delimiter = "_imp")
 
 ## -----------------------------------------------------------------------------

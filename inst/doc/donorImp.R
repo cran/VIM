@@ -1,4 +1,4 @@
-## ---- include = FALSE---------------------------------------------------------
+## ----include = FALSE----------------------------------------------------------
 knitr::opts_chunk$set(
   collapse = TRUE,
   comment = "#>",
@@ -8,7 +8,6 @@ knitr::opts_chunk$set(
 
 ## ----setup, message=F---------------------------------------------------------
 library(VIM)
-library(magrittr)
 dataset <- sleep[, c("Dream", "NonD", "BodyWgt", "Span")]
 dataset$BodyWgt <- log(dataset$BodyWgt)
 dataset$Span <- log(dataset$Span)
@@ -24,14 +23,14 @@ imp_match <- matchImpute(dataset, variable = "NonD", match_var = c("BodyWgt","Sp
 aggr(imp_knn, delimiter = "_imp")
 aggr(imp_match, delimiter = "_imp")
 
-## ---- fig.height=5------------------------------------------------------------
-imp_hotdeck[, c("NonD", "Span", "NonD_imp")] %>% 
+## ----fig.height=5-------------------------------------------------------------
+imp_hotdeck[, c("NonD", "Span", "NonD_imp")] |> 
   marginplot(delimiter = "_imp")
-imp_knn[, c("NonD", "Span", "NonD_imp")] %>% 
+imp_knn[, c("NonD", "Span", "NonD_imp")] |> 
   marginplot(delimiter = "_imp")
 
-## ---- fig.height=5------------------------------------------------------------
-imp_match[, c("NonD", "Span", "NonD_imp")] %>% 
+## ----fig.height=5-------------------------------------------------------------
+imp_match[, c("NonD", "Span", "NonD_imp")] |> 
   marginplot(delimiter = "_imp")
 
 ## -----------------------------------------------------------------------------
