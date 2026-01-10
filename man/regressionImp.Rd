@@ -70,6 +70,7 @@ Other imputation methods:
 \code{\link{medianSamp}()},
 \code{\link{rangerImpute}()},
 \code{\link{sampleCat}()},
+\code{\link{vimpute}()},
 \code{\link{xgboostImpute}()}
 }
 \author{
