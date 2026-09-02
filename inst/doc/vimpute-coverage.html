@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<meta name="author" content="Matthias Templ" />
+
+<meta name="date" content="2026-08-28" />
+
+<title>Validating multiple-imputation properness: a coverage simulation</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">Validating multiple-imputation properness:
+a coverage simulation</h1>
+<h4 class="author">Matthias Templ</h4>
+<h4 class="date">2026-08-28</h4>
+
+
+
+<p>Multiple imputation is <em>proper</em> when Rubin’s rules give pooled
+standard errors that reflect the real uncertainty — so that nominal 95%
+confidence intervals cover the truth about 95% of the time. This
+vignette validates <code>vimpute()</code>’s MI behaviour with a
+known-truth simulation and, just as importantly, shows what goes wrong
+when a variability source is missing. The chunks below were run when the
+vignette was precomputed (<code>vignettes/precompute.R</code> in the
+source repository; the code is shown unchanged and runs as is) with</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a>NSIM <span class="ot">&lt;-</span> <span class="dv">12</span>   <span class="co"># simulation replications per configuration -- demo scale!</span></span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a>N    <span class="ot">&lt;-</span> <span class="dv">100</span>  <span class="co"># observations</span></span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a>M    <span class="ot">&lt;-</span> <span class="dv">5</span>    <span class="co"># imputations</span></span></code></pre></div>
+<p>Demo scale means large Monte-Carlo error (a single coverage estimate
+has a standard error of about 6 percentage points at these settings);
+the <em>pooled standard errors</em> are stable much earlier and carry
+the qualitative message. <code>NSIM &lt;- 500</code>,
+<code>M &lt;- 20</code> (identical code) is the paper-scale setting.</p>
+<div id="design" class="section level2">
+<h2>Design</h2>
+<p>Linear truth, MAR missingness in the response driven by the observed
+covariates:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="fu">library</span>(VIM)</span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">11</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>beta_x <span class="ot">&lt;-</span> <span class="dv">2</span>   <span class="co"># the estimand</span></span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a>sim_data <span class="ot">&lt;-</span> <span class="cf">function</span>(n) {</span>
+<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a>  x <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n); z <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n)</span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a>  <span class="fu">data.frame</span>(<span class="at">x =</span> x, <span class="at">z =</span> z, <span class="at">y =</span> <span class="dv">1</span> <span class="sc">+</span> beta_x <span class="sc">*</span> x <span class="sc">-</span> z <span class="sc">+</span> <span class="fu">rnorm</span>(n))</span>
+<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a>}</span></code></pre></div>
+<p>Four configurations of
+<code>vimpute(method = &quot;robust&quot;, m = M)</code>:</p>
+<ul>
+<li><strong>default (boot + pmm)</strong>: bootstrap refits
+<em>plus</em> stochastic donor draws — VIM’s default for multiple
+imputation since 7.3.0 (<code>boot = TRUE</code> whenever
+<code>m &gt; 1</code>);</li>
+<li><strong>pmm, no boot</strong>: donor draws with a single model fit
+(<code>boot = FALSE</code>) — the single-fit variant, kept for
+comparison (before 7.3.0 the <code>m &gt; 1</code> default produced
+identical conditional-mean imputations);</li>
+<li><strong>boot + normalerror</strong>: bootstrap parameter uncertainty
+<em>plus</em> residual noise — the textbook-proper combination;</li>
+<li><strong>boot only, uncert = “none”</strong>: parameter uncertainty
+without residual variability — <em>deliberately improper</em>.
+<code>vimpute()</code> warns about exactly this configuration:</li>
+</ul>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>w <span class="ot">&lt;-</span> <span class="fu">tryCatch</span>(</span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>  <span class="fu">vimpute</span>(<span class="fu">sim_data</span>(<span class="dv">60</span>) <span class="sc">|&gt;</span> <span class="fu">transform</span>(<span class="at">y =</span> <span class="fu">replace</span>(y, <span class="dv">1</span><span class="sc">:</span><span class="dv">15</span>, <span class="cn">NA</span>)),</span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>          <span class="at">method =</span> <span class="st">&quot;robust&quot;</span>, <span class="at">m =</span> <span class="dv">2</span>, <span class="at">boot =</span> <span class="cn">TRUE</span>, <span class="at">uncert =</span> <span class="st">&quot;none&quot;</span>,</span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>          <span class="at">sequential =</span> <span class="cn">FALSE</span>, <span class="at">verbose =</span> <span class="cn">FALSE</span>, <span class="at">seed =</span> <span class="dv">1</span>),</span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a>  <span class="at">warning =</span> <span class="cf">function</span>(cond) <span class="fu">conditionMessage</span>(cond))</span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">strwrap</span>(w, <span class="dv">70</span>), <span class="at">sep =</span> <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a><span class="co">#&gt; m &gt; 1 with boot = TRUE but uncert = &#39;none&#39; and no PMM: imputations</span></span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a><span class="co">#&gt; use conditional means only, so the between-imputation variance is</span></span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a><span class="co">#&gt; underestimated and pooled standard errors will be too small. Add a</span></span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a><span class="co">#&gt; residual-noise mechanism (uncert = &#39;normalerror&#39; or &#39;resid&#39;) or PMM</span></span>
+<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a><span class="co">#&gt; for proper multiple imputation.</span></span></code></pre></div>
+</div>
+<div id="the-simulation" class="section level2">
+<h2>The simulation</h2>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>configs <span class="ot">&lt;-</span> <span class="fu">list</span>(</span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>  <span class="st">&quot;default (boot + pmm)&quot;</span> <span class="ot">=</span> <span class="fu">list</span>(<span class="at">boot =</span> <span class="cn">TRUE</span>,  <span class="at">uncert =</span> <span class="st">&quot;pmm&quot;</span>),</span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>  <span class="st">&quot;pmm, no boot&quot;</span>         <span class="ot">=</span> <span class="fu">list</span>(<span class="at">boot =</span> <span class="cn">FALSE</span>, <span class="at">uncert =</span> <span class="st">&quot;pmm&quot;</span>),</span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>  <span class="st">&quot;boot + normalerror&quot;</span>   <span class="ot">=</span> <span class="fu">list</span>(<span class="at">boot =</span> <span class="cn">TRUE</span>,  <span class="at">uncert =</span> <span class="st">&quot;normalerror&quot;</span>),</span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a>  <span class="st">&quot;boot, uncert none&quot;</span>    <span class="ot">=</span> <span class="fu">list</span>(<span class="at">boot =</span> <span class="cn">TRUE</span>,  <span class="at">uncert =</span> <span class="st">&quot;none&quot;</span>)</span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a>)</span>
+<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a></span>
+<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a>sim_once <span class="ot">&lt;-</span> <span class="cf">function</span>(cfg, seed) {</span>
+<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a>  dat <span class="ot">&lt;-</span> <span class="fu">sim_data</span>(N)</span>
+<span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a>  amp <span class="ot">&lt;-</span> <span class="fu">makeMissing</span>(dat, <span class="at">prop =</span> <span class="fl">0.3</span>, <span class="at">mechanism =</span> <span class="st">&quot;MAR&quot;</span>, <span class="at">vars =</span> <span class="st">&quot;y&quot;</span>,</span>
+<span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a>                     <span class="at">seed =</span> seed)</span>
+<span id="cb4-12"><a href="#cb4-12" tabindex="-1"></a>  mi <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(</span>
+<span id="cb4-13"><a href="#cb4-13" tabindex="-1"></a>    <span class="fu">vimpute</span>(amp, <span class="at">method =</span> <span class="st">&quot;robust&quot;</span>, <span class="at">m =</span> M, <span class="at">boot =</span> cfg<span class="sc">$</span>boot,</span>
+<span id="cb4-14"><a href="#cb4-14" tabindex="-1"></a>            <span class="at">uncert =</span> cfg<span class="sc">$</span>uncert, <span class="at">sequential =</span> <span class="cn">FALSE</span>, <span class="at">verbose =</span> <span class="cn">FALSE</span>))</span>
+<span id="cb4-15"><a href="#cb4-15" tabindex="-1"></a>  pooled <span class="ot">&lt;-</span> <span class="fu">summary</span>(mice<span class="sc">::</span><span class="fu">pool</span>(<span class="fu">with</span>(mi, <span class="fu">lm</span>(y <span class="sc">~</span> x <span class="sc">+</span> z))), <span class="at">conf.int =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb4-16"><a href="#cb4-16" tabindex="-1"></a>  row <span class="ot">&lt;-</span> pooled[pooled<span class="sc">$</span>term <span class="sc">==</span> <span class="st">&quot;x&quot;</span>, ]</span>
+<span id="cb4-17"><a href="#cb4-17" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">est =</span> row<span class="sc">$</span>estimate, <span class="at">se =</span> row<span class="sc">$</span>std.error,</span>
+<span id="cb4-18"><a href="#cb4-18" tabindex="-1"></a>    <span class="at">cover =</span> <span class="fu">as.numeric</span>(row<span class="sc">$</span><span class="st">`</span><span class="at">2.5 %</span><span class="st">`</span> <span class="sc">&lt;=</span> beta_x <span class="sc">&amp;</span> beta_x <span class="sc">&lt;=</span> row<span class="sc">$</span><span class="st">`</span><span class="at">97.5 %</span><span class="st">`</span>))</span>
+<span id="cb4-19"><a href="#cb4-19" tabindex="-1"></a>}</span>
+<span id="cb4-20"><a href="#cb4-20" tabindex="-1"></a></span>
+<span id="cb4-21"><a href="#cb4-21" tabindex="-1"></a>results <span class="ot">&lt;-</span> <span class="fu">lapply</span>(<span class="fu">names</span>(configs), <span class="cf">function</span>(cf) {</span>
+<span id="cb4-22"><a href="#cb4-22" tabindex="-1"></a>  runs <span class="ot">&lt;-</span> <span class="fu">t</span>(<span class="fu">vapply</span>(<span class="fu">seq_len</span>(NSIM), <span class="cf">function</span>(i) <span class="fu">sim_once</span>(configs[[cf]], i),</span>
+<span id="cb4-23"><a href="#cb4-23" tabindex="-1"></a>                   <span class="fu">numeric</span>(<span class="dv">3</span>)))</span>
+<span id="cb4-24"><a href="#cb4-24" tabindex="-1"></a>  <span class="fu">data.frame</span>(<span class="at">config =</span> cf,</span>
+<span id="cb4-25"><a href="#cb4-25" tabindex="-1"></a>             <span class="at">mean_pooled_se =</span> <span class="fu">mean</span>(runs[, <span class="st">&quot;se&quot;</span>]),</span>
+<span id="cb4-26"><a href="#cb4-26" tabindex="-1"></a>             <span class="at">sd_estimates   =</span> <span class="fu">sd</span>(runs[, <span class="st">&quot;est&quot;</span>]),</span>
+<span id="cb4-27"><a href="#cb4-27" tabindex="-1"></a>             <span class="at">coverage       =</span> <span class="fu">mean</span>(runs[, <span class="st">&quot;cover&quot;</span>]))</span>
+<span id="cb4-28"><a href="#cb4-28" tabindex="-1"></a>})</span>
+<span id="cb4-29"><a href="#cb4-29" tabindex="-1"></a>results <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, results)</span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(results, <span class="at">digits =</span> <span class="dv">3</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>             <span class="at">caption =</span> <span class="fu">sprintf</span>(</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a>  <span class="st">&quot;Pooled inference for the x-coefficient over %d replications (demo scale). A calibrated method has mean pooled SE close to the empirical SD of the estimates and coverage near 0.95.&quot;</span>,</span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a>  NSIM))</span></code></pre></div>
+<table>
+<caption>Pooled inference for the x-coefficient over 12 replications
+(demo scale). A calibrated method has mean pooled SE close to the
+empirical SD of the estimates and coverage near 0.95.</caption>
+<thead>
+<tr class="header">
+<th align="left">config</th>
+<th align="right">mean_pooled_se</th>
+<th align="right">sd_estimates</th>
+<th align="right">coverage</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">default (boot + pmm)</td>
+<td align="right">0.129</td>
+<td align="right">0.093</td>
+<td align="right">1.00</td>
+</tr>
+<tr class="even">
+<td align="left">pmm, no boot</td>
+<td align="right">0.120</td>
+<td align="right">0.138</td>
+<td align="right">1.00</td>
+</tr>
+<tr class="odd">
+<td align="left">boot + normalerror</td>
+<td align="right">0.130</td>
+<td align="right">0.117</td>
+<td align="right">1.00</td>
+</tr>
+<tr class="even">
+<td align="left">boot, uncert none</td>
+<td align="right">0.093</td>
+<td align="right">0.136</td>
+<td align="right">0.75</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="reading-the-table" class="section level2">
+<h2>Reading the table</h2>
+<p>The diagnostic comparison is <strong>mean pooled SE vs the empirical
+SD of the estimates</strong>: for calibrated inference they agree, and
+coverage lands near the nominal level. The deliberately improper
+configuration (bootstrap only, no residual noise) shows the
+audit-documented failure: its pooled SE is visibly <em>smaller</em> than
+the other configurations and than its own sampling variability —
+anti-conservative intervals whose coverage collapses at paper-scale
+<code>NSIM</code>. The stochastic configurations — the <code>boot</code>
++ <code>pmm</code> default, <code>pmm</code> without bootstrap, and the
+textbook <code>boot + normalerror</code> combination — produce pooled
+SEs of the right size, with the bootstrap default adding the
+model-uncertainty component on top of the donor draws.</p>
+<p>At <code>NSIM &lt;- 500</code>, <code>M &lt;- 20</code>,
+<code>N &lt;- 300</code> the same code reproduces the paper’s coverage
+table; only the three constants at the top change.</p>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

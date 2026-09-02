@@ -2,93 +2,338 @@
 % Please edit documentation in R/vimpute.R
 \name{vimpute}
 \alias{vimpute}
-\title{Impute missing values with prefered Model, sequentially, with hyperparametertuning and with PMM (if wanted)
-Need of 'helper_vimpute' script}
+\title{Impute missing values with prefered model, sequentially, with hyperparametertuning and with PMM (if wanted)}
 \usage{
 vimpute(
   data,
+  ...,
   considered_variables = names(data),
   method = setNames(as.list(rep("ranger", length(considered_variables))),
     considered_variables),
-  pmm = setNames(as.list(rep(TRUE, length(considered_variables))), considered_variables),
+  pmm = FALSE,
+  pmm_k = NULL,
+  pmm_k_method = "mean",
+  learner_params = NULL,
   formula = FALSE,
+  makeNA = NULL,
+  donorcond = NULL,
   sequential = TRUE,
   nseq = 10,
   eps = 0.005,
   imp_var = TRUE,
+  keep_all_columns = TRUE,
   pred_history = FALSE,
   tune = FALSE,
-  verbose = FALSE
+  verbose = FALSE,
+  boot = NULL,
+  robustboot = "stratified",
+  uncert = "pmm",
+  m = 1L,
+  seed = NULL,
+  tuned_params = NULL,
+  tune_control = NULL,
+  predictors = NULL,
+  visit_sequence = "asis",
+  spec = NULL
 )
 }
 \arguments{
-\item{data}{\itemize{
-\item Dataset with missing values. Can be provided as a data.table or data.frame.
+\item{data}{Dataset with missing values. Provide as a data.table.}
+
+\item{...}{Optional bare \strong{grammar formulas}, one per variable:
+\code{target ~ predictors | method(...)} -- e.g.
+\code{Sleep ~ Dream + Span | ranger(tune = TRUE)} or
+\code{NonD ~ . | robust(donorcond = ">= 0")} -- plus an optional
+\code{.default = } spec for unlisted variables. A plain-column
+right-hand side restricts the \code{predictors} (works for every
+method); a right-hand side with transformations (\code{s(x)},
+\code{log(x)}, \code{I(x^2)}, interactions) becomes a model
+\code{formula} (formula-capable methods only); \code{.} means all other
+variables. Grammar formulas compile to \code{spec} objects and cannot be
+combined with \code{spec = } or the flat per-variable arguments.}
+
+\item{considered_variables}{A character vector of variable names to be either imputed or used as predictors, excluding irrelevant columns from the imputation process. Excluded columns are still returned unchanged by default (see \code{keep_all_columns}).}
+
+\item{method}{Specifies the imputation method for each variable.
+Can be provided either:
+\itemize{
+\item as a \strong{single global method} (e.g. "ranger"), applied to all variables, or
+\item as a \strong{named list} (e.g. list(var1 = "xgboost", var2 = "robust")), assigning a method to each variable individually.
+Built-in methods:
+\item ranger (Random Forest)
+\item xgboost (Gradient Boosting)
+\item regularized (glmnet regression/classification)
+\item robust (robustbase::lmrob / glmrob)
+\item gam (Generalized Additive Model via mgcv::gam)
+\item robgam (Robust GAM with outlier downweighting, simple or iterative reweighting)
+\item restricted (ECOSolveR least-squares regression with validate rules)
+Additional methods backed by any mlr3 learner pair can be added with
+\code{\link{register_vimpute_method}()}; \code{\link{vimpute_methods}()}
+lists everything currently registered.
 }}
 
-\item{considered_variables}{\itemize{
-\item A character vector of variable names to be either imputed or used as predictors, excluding irrelevant columns from the imputation process.
+\item{pmm}{Predictive Mean Matching (PMM) settings.
+Can be provided:
+\itemize{
+\item as a \strong{single TRUE/FALSE} (global), or
+\item as a \strong{named list}, assigning PMM per (numeric) variable.
 }}
 
-\item{method}{\itemize{
-\item A named list specifying the imputation method for each variable:
+\item{pmm_k}{Number of nearest neighbors used in PMM.
+Accepted forms:
+\itemize{
+\item single global integer (applies to all variables), or
+\item named list assigning values per variable, or
+\item NULL (default), meaning:
+\itemize{
+\item k = 1 automatically for variables using PMM,
+\item k = NULL for variables without PMM
+}
 }}
 
-\item{pmm}{\itemize{
-\item TRUE/FALSE indicating whether predictive mean matching is used. Provide as a list for each variable.
+\item{pmm_k_method}{Aggregation method used when \code{pmm_k > 1} in PMM.
+Default is \code{"mean"}.
+Accepted forms:
+\itemize{
+\item single global string (\code{"mean"}, \code{"median"}, \code{"random"}), or
+\item single global function (called with the k nearest observed values), or
+\item named list assigning methods per variable, or
+\item \code{NULL} values inside such lists, which fall back to \code{"mean"}
+Semantics:
+\item \code{"mean"}: mean of the k nearest neighbors
+\item \code{"median"}: median of the k nearest neighbors
+\item \code{"random"}: random draw of one among the k nearest neighbors
+\item function: custom aggregator returning one numeric value
 }}
 
-\item{formula}{\itemize{
-\item If not all variables are used as predictors, or if transformations or interactions are required (applies to all X, for Y only transformations are possible). Only applicable for the methods "robust" and "regularized". Provide as a list for each variable that requires specific conditions.
+\item{learner_params}{Hyperparameters for the chosen methods.
+Can be provided in \strong{three ways}:
+\itemize{
+\item \strong{Per variable}  (e.g. list(mpg = list(num.trees = 500)))
+\item \strong{Per method}    (e.g. list(ranger = list(num.trees = 600)))
+\item \strong{Global}, applied to all variables using the same method
+For \code{restricted}, set \code{save_optimization_problem = TRUE} to attach the
+exact ECOS problem arguments to the returned object under the
+\code{restricted_optimization_problems} attribute.
+Set \code{robust = TRUE} to replace least squares with Huber loss; \code{huber_k}
+controls its tuning constant and defaults to \code{1.345}.
 }}
 
-\item{sequential}{\itemize{
-\item If TRUE, all variables are imputed sequentially.
+\item{formula}{Optional modeling formula to restrict or transform predictor variables.
+Only supported for methods whose registry entry declares formula support:
+among the built-ins \strong{regularized} (glmnet), \strong{robust} (lmrob/glmrob),
+\strong{gam} (mgcv::gam), \strong{robgam} (robust GAM), and \strong{restricted}
+(ECOSolveR least-squares with validate rules)
+Provide as a named list, e.g.:
+\itemize{
+\item list(mpg = mpg ~ hp + drat)
+\item list(hp  = log(hp) ~ wt + cyl)
+For X: follows the rules of model.matrix
+For Y: transformations supported are log(), exp(), sqrt(), I(1/..). Only applicable for numeric variables.
 }}
 
-\item{nseq}{\itemize{
-\item Maximum number of iterations (if sequential is TRUE).
+\item{makeNA}{Optional named list that defines additional values to be treated as imputable missing
+values per variable, similar to \code{kNN()}. For variables listed in \code{makeNA},
+only the specified values are imputed; existing \code{NA} values are left untouched.
+Variables not listed in \code{makeNA} continue to impute regular \code{NA} values.}
+
+\item{donorcond}{Optional named list of donor conditions per variable, similar to \code{kNN()}.
+Rows whose observed target values do not satisfy the condition are excluded from the
+donor pool for model fitting for that variable.}
+
+\item{sequential}{If TRUE, all variables with missing data are imputed sequentially across iterations.}
+
+\item{nseq}{Maximum number of iterations (if sequential is TRUE).}
+
+\item{eps}{Convergence threshold on the per-variable \emph{relative} change between
+iterations: for numeric variables the mean squared change of the imputed
+values divided by the variance of the observed values, for factors the
+share of imputed cells whose category changed. The sequential process
+stops early once the largest per-variable change stays below \code{eps}
+for two consecutive iterations. The full iterations-by-variables change
+matrix is returned as \code{attr(result, "convergence")}.}
+
+\item{imp_var}{If TRUE, additional columns indicating imputed values (VAR_imp) are added.}
+
+\item{keep_all_columns}{If TRUE (default), the full input is returned: columns excluded via
+\code{considered_variables} are passed through unchanged (original column
+order, with any \code{VAR_imp} indicators appended), matching \code{kNN()},
+\code{hotdeck()} and \code{irmi()}. Set FALSE to return only the considered
+columns (plus their indicators), dropping the rest.}
+
+\item{pred_history}{If TRUE, all predicted values across all iterations are stored.}
+
+\item{tune}{Hyperparameter tuning flag. Can be:
+\itemize{
+\item TRUE/FALSE globally
+\item or a list specifying tuning per variable, e.g. list(var1 = TRUE)
+Tuning runs once per variable, early in the iteration sequence. With
+\code{m > 1}, tuning runs once in the first imputation and the chosen
+parameters are shared by all \code{m} imputations (as in \pkg{mice});
+the resulting \code{vimmi} object carries the tuning report in its
+\code{tuning_log} element.
 }}
 
-\item{eps}{\itemize{
-\item Threshold for convergence.
-}}
+\item{verbose}{If TRUE additional debugging output is provided}
 
-\item{imp_var}{\itemize{
-\item If TRUE, the imputed values are stored.
-}}
+\item{boot}{If TRUE, bootstrap resampling is applied before model fitting to account
+for model uncertainty. Defaults to \code{TRUE} when \code{m > 1} (each
+imputation then refits on a bootstrap sample, giving approximately proper
+multiple-imputation draws) and to \code{FALSE} for single imputation
+(\code{m = 1}); set explicitly to override. The bootstrap strategy is
+controlled by \code{robustboot}.
+Most effective with method = "robust". Default: FALSE}
 
-\item{pred_history}{\itemize{
-\item If TRUE, all predicted values across all iterations are stored.
-}}
+\item{robustboot}{Bootstrap strategy when \code{boot = TRUE}. Options:
+\code{"standard"} (classical bootstrap),
+\code{"stratified"} (good/bad residual split, default),
+\code{"residual"} (inverse residual weighting).}
 
-\item{tune}{\itemize{
-\item Tunes hyperparameters halfway through iterations, TRUE or FALSE.
-}}
+\item{uncert}{Imputation uncertainty method applied to numeric predictions:
+\code{"pmm"} (default since 7.3.0: predictive mean matching, Little 1988
+-- a random draw among the 5 donors whose \emph{predicted} values are
+nearest the missing cell's prediction, so imputed values are observed
+values; for a no-bootstrap ranger fit the donors are scored by their
+out-of-bag predictions),
+\code{"none"} (deterministic point prediction; the pre-7.3.0 default),
+\code{"normalerror"} (add N(0, sigma_hat)),
+\code{"resid"} (add sampled residual),
+\code{"midastouch"} (covariate-distance-weighted PMM, Siddique & Belin 2008).
+Factor targets draw from the predicted class probabilities whenever
+\code{uncert != "none"} (and are imputed by the most probable class
+otherwise). If \code{pmm = TRUE} is set, it takes precedence over
+\code{uncert}.
+Variables imputed by \code{method = "restricted"} always use
+\code{uncert = "none"}: a value-level draw on top of the constrained
+solution would break the validation rules the solver just enforced. The
+default is overridden silently, an explicitly requested draw mechanism
+warns.}
 
-\item{verbose}{\itemize{
-\item If TRUE additional debugging output is provided
-}}
+\item{m}{Number of multiple imputations. Default: 1 (single imputation).
+When \code{m > 1}, returns a \code{\link{vimmi}} object storing the original
+data and imputed values efficiently. Use \code{\link{vim_complete}} to
+extract completed datasets.}
+
+\item{seed}{Optional single number for reproducibility. Applied once via
+\code{\link{set.seed}} at the start of the call (as in \pkg{mice}), so the
+whole run -- including all \code{m} imputations -- is reproducible while the
+\code{m} imputations still differ from each other. Default \code{NULL}
+leaves the random-number stream untouched.}
+
+\item{tuned_params}{Optional named list mapping variable names to learner parameter lists
+(e.g. \code{list(Sleep = list(num.trees = 300L))}). The parameters are
+applied to the variable's learner without running the tuner -- use this to
+reuse tuning results across calls (each entry of a previous run's
+\code{tuning_log} carries its chosen parameters in \code{$params}).
+Used internally by \code{m > 1} to share the first imputation's tuned
+parameters across all imputations.}
+
+\item{tune_control}{\code{NULL} (default) or a \code{\link{vimpute_tune_control}} object
+controlling the tuning of \code{tune = TRUE}: evaluation budget, CV folds
+of the tuning resampling, tuner and batch size. \code{NULL} keeps the
+built-in data-size heuristics. With \code{m > 1} it applies to the single
+tuning run whose parameters all imputations share. The \code{tuning_log}
+records the budget and folds used per variable.}
+
+\item{predictors}{Optional per-variable predictor control, the equivalent of \pkg{mice}'s
+\code{predictorMatrix} -- and unlike \code{formula} it works for EVERY
+method, including \code{ranger} and \code{xgboost}. Either a named list
+mapping a target variable to the character vector of its predictors
+(e.g. \code{list(Sleep = c("Dream", "Span"))}), or a 0/1 (or logical)
+matrix with targets in rows and predictors in columns (compatible with
+\code{mice::make.predictorMatrix}). Variables without an entry use all
+other considered variables. A \code{formula} supplied for a variable takes
+precedence over its \code{predictors} entry (as in \pkg{mice}).}
+
+\item{visit_sequence}{Order in which the variables with missings are imputed:
+\code{"asis"} (default; column order), \code{"increasing.na"} (fewest
+missings first), \code{"decreasing.na"}, or a character vector giving an
+explicit permutation of the NA-variables.}
+
+\item{spec}{\code{NULL} or a named list of \code{\link{vimpute_spec}} objects -- one
+per variable, e.g. \code{spec = list(Sleep = vs_ranger(num.trees = 300,
+ tune = TRUE), NonD = vs_robust(donorcond = ">= 0"), .default =
+ vs_ranger())}. Each spec bundles the variable's method, learner
+parameters (validated eagerly), \code{formula}/\code{predictors},
+\code{tune}, PMM settings, \code{makeNA} and \code{donorcond}; the
+reserved name \code{".default"} covers unlisted variables. Compiles to
+the flat per-variable arguments, which therefore cannot be given in the
+same call.}
 }
 \value{
-imputed data set or c(imputed data set, prediction history)
+For \code{m = 1}: the imputed dataset, classed like the input
+(data.frame in, data.frame out; data.table in, data.table out). When
+\code{tune = TRUE} the tuning report is attached as
+\code{attr(result, "tuning_log")}; when \code{pred_history = TRUE} the
+prediction history is attached as \code{attr(result, "pred_history")};
+sequential runs attach the per-variable convergence matrix as
+\code{attr(result, "convergence")} and the chain statistics as
+\code{attr(result, "chain")}; the per-variable model quality (NRMSE/PFC,
+out-of-bag for ranger, in-sample otherwise) is attached as
+\code{attr(result, "model_error")} -- the return is always the data
+itself, never a wrapper list.
+For \code{m > 1}: a \code{\link{vimmi}} object.
 }
 \description{
-Impute missing values with prefered Model, sequentially, with hyperparametertuning and with PMM (if wanted)
-Need of 'helper_vimpute' script
+Impute missing values with prefered model, sequentially, with hyperparametertuning and with PMM (if wanted)
+}
+\details{
+\strong{Missingness assumptions.} Like all conditional (fully
+conditional specification) imputation, \code{vimpute()} assumes the data
+are \strong{MAR} (missing at random: the probability of missingness may
+depend on \emph{observed} values) -- which includes \strong{MCAR}
+(missing completely at random) as a special case. Under \strong{MNAR}
+(missingness depending on the unobserved values themselves) imputations
+and downstream estimates can be biased, and no imputation method can fix
+this from the observed data alone; sensitivity analyses are advisable.
+\code{\link{makeMissing}} generates MCAR/MAR/MNAR missingness in complete
+data for exactly such simulation-based checks, and
+\code{\link{overimpute}} diagnoses the calibration of the imputation
+model on the observed cells.
 }
 \examples{
 \dontrun{
+# Single imputation (default)
 x <- vimpute(data = sleep, sequential = FALSE)
+
+# Sequential imputation with 3 iterations
 y <- vimpute(data = sleep, sequential = TRUE, nseq = 3)
+
+# Impute only selected variables
 z <- vimpute(data = sleep, considered_variables =
        c("Sleep", "Dream", "Span", "BodyWgt"), sequential = FALSE)
+
+# Multiple imputation (m = 5) with bootstrap and residual uncertainty
+# Returns a vimmi object
+result <- vimpute(data = sleep, method = "ranger", sequential = FALSE,
+                  imp_var = FALSE, m = 5, boot = TRUE, uncert = "resid")
+print(result)
+
+# Extract completed datasets
+d1 <- vim_complete(result, 1)         # first imputed dataset
+all_d <- vim_complete(result, "all")  # list of 5 datasets
+long_d <- vim_complete(result, "long") # long format with .imp column
+
+# Fit a model on each imputed dataset
+fits <- with(result, lm(Sleep ~ Dream + Span))
+
+# Multiple imputation with robust method and residual uncertainty
+result2 <- vimpute(data = sleep, method = "robust", m = 5,
+                   boot = TRUE, robustboot = "stratified",
+                   uncert = "normalerror")
 }
 }
 \seealso{
 Other imputation methods: 
 \code{\link{hotdeck}()},
 \code{\link{impPCA}()},
+\code{\link{imputeCellEM}()},
+\code{\link{imputeCellIRMI}()},
+\code{\link{imputeCellM}()},
+\code{\link{imputeCellMCD}()},
+\code{\link{imputeCellwise}()},
+\code{\link{imputeRobust}()},
+\code{\link{imputeRobustChain}()},
 \code{\link{irmi}()},
 \code{\link{kNN}()},
 \code{\link{matchImpute}()},
@@ -96,6 +341,10 @@ Other imputation methods:
 \code{\link{rangerImpute}()},
 \code{\link{regressionImp}()},
 \code{\link{sampleCat}()},
+\code{\link{vimmi}},
 \code{\link{xgboostImpute}()}
+}
+\author{
+Eileen Vattheuer, Matthias Templ, Alexander Kowarik
 }
 \concept{imputation methods}

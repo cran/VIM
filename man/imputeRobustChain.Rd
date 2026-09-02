@@ -69,4 +69,25 @@ if(interactive()){
 \seealso{
 \code{\link[VIM]{initialise}}
 \code{\link[robCompositions]{outCoDa}}
+
+Other imputation methods: 
+\code{\link{hotdeck}()},
+\code{\link{impPCA}()},
+\code{\link{imputeCellEM}()},
+\code{\link{imputeCellIRMI}()},
+\code{\link{imputeCellM}()},
+\code{\link{imputeCellMCD}()},
+\code{\link{imputeCellwise}()},
+\code{\link{imputeRobust}()},
+\code{\link{irmi}()},
+\code{\link{kNN}()},
+\code{\link{matchImpute}()},
+\code{\link{medianSamp}()},
+\code{\link{rangerImpute}()},
+\code{\link{regressionImp}()},
+\code{\link{sampleCat}()},
+\code{\link{vimmi}},
+\code{\link{vimpute}()},
+\code{\link{xgboostImpute}()}
 }
+\concept{imputation methods}

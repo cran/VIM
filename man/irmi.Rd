@@ -108,6 +108,11 @@ including outliers.
 
 A full description of the method can be found in the mentioned reference.
 }
+\note{
+\strong{Deprecated}: \code{irmi()} is considered legacy functionality.
+For new projects, please use \code{\link[=vimpute]{vimpute()}} instead, which provides
+a more modern, flexible and robust imputation framework.
+}
 \examples{
 
 data(sleep)
@@ -144,8 +149,8 @@ irmi(td)
 }
 \references{
 M. Templ, A. Kowarik, P. Filzmoser (2011) Iterative stepwise
-regression imputation using standard and robust methods.  \emph{Journal of
-Computational Statistics and Data Analysis}, Vol. 55, pp. 2793-2806.
+regression imputation using standard and robust methods.  \emph{Computational
+Statistics & Data Analysis}, Vol. 55, pp. 2793-2806.
 
 A. Kowarik, M. Templ (2016) Imputation with
 R package VIM.  \emph{Journal of
@@ -160,12 +165,20 @@ DOI: 10.1007/978-3-031-30073-8
 Other imputation methods: 
 \code{\link{hotdeck}()},
 \code{\link{impPCA}()},
+\code{\link{imputeCellEM}()},
+\code{\link{imputeCellIRMI}()},
+\code{\link{imputeCellM}()},
+\code{\link{imputeCellMCD}()},
+\code{\link{imputeCellwise}()},
+\code{\link{imputeRobust}()},
+\code{\link{imputeRobustChain}()},
 \code{\link{kNN}()},
 \code{\link{matchImpute}()},
 \code{\link{medianSamp}()},
 \code{\link{rangerImpute}()},
 \code{\link{regressionImp}()},
 \code{\link{sampleCat}()},
+\code{\link{vimmi}},
 \code{\link{vimpute}()},
 \code{\link{xgboostImpute}()}
 }

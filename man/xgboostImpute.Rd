@@ -45,19 +45,25 @@ Impute missing values based on a random forest model using \code{\link[xgboost:x
 }
 \examples{
 data(sleep)
-xgboostImpute(Dream~BodyWgt+BrainWgt,data=sleep)
-xgboostImpute(Dream+NonD~BodyWgt+BrainWgt,data=sleep)
-xgboostImpute(Dream+NonD+Gest~BodyWgt+BrainWgt,data=sleep)
-
 sleepx <- sleep
 sleepx$Pred <- as.factor(LETTERS[sleepx$Pred])
 sleepx$Pred[1] <- NA
-xgboostImpute(Pred~BodyWgt+BrainWgt,data=sleepx)
+# a numeric and a factor target imputed at once; nrounds = 30 keeps the
+# example fast (the default is 100 boosting rounds)
+imp <- xgboostImpute(Dream + Pred ~ BodyWgt + BrainWgt, data = sleepx, nrounds = 30)
+head(imp)
 }
 \seealso{
 Other imputation methods: 
 \code{\link{hotdeck}()},
 \code{\link{impPCA}()},
+\code{\link{imputeCellEM}()},
+\code{\link{imputeCellIRMI}()},
+\code{\link{imputeCellM}()},
+\code{\link{imputeCellMCD}()},
+\code{\link{imputeCellwise}()},
+\code{\link{imputeRobust}()},
+\code{\link{imputeRobustChain}()},
 \code{\link{irmi}()},
 \code{\link{kNN}()},
 \code{\link{matchImpute}()},
@@ -65,6 +71,7 @@ Other imputation methods:
 \code{\link{rangerImpute}()},
 \code{\link{regressionImp}()},
 \code{\link{sampleCat}()},
+\code{\link{vimmi}},
 \code{\link{vimpute}()}
 }
 \concept{imputation methods}
