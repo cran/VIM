@@ -1,5 +1,5 @@
 Package: VIM
-Version: 7.3.0
+Version: 7.3.1
 Title: Visualization and Imputation of Missing Values
 Authors@R: c(
   person("Matthias", "Templ", email = "matthias.templ@gmail.com", role = c("aut","cre")),
@@ -15,12 +15,12 @@ Authors@R: c(
 Depends: R (>= 4.1.0),colorspace,grid
 Imports: grDevices, robustbase, stats, sp, vcd, nnet, e1071, methods,
         Rcpp, utils, graphics, laeken, ranger, MASS, Matrix, xgboost,
-        data.table(>= 1.9.4), mlr3, mlr3pipelines, R6, paradox (>=
-        1.0.0), mlr3tuning (>= 1.0.0), mlr3learners, future
-Suggests: dplyr, tinytest, knitr, mgcv, rmarkdown, reactable, covr,
-        withr, pdist, enetLTS, robmixglm, stringr, glmnet, validate,
-        ECOSolveR, cellWise, crmReg, mice, car, lgr, rpart, missRanger,
-        tidyr
+        data.table(>= 1.9.4)
+Suggests: mlr3, mlr3pipelines, mlr3learners, mlr3tuning (>= 1.0.0),
+        paradox (>= 1.0.0), R6, future, dplyr, tinytest, knitr, mgcv,
+        rmarkdown, reactable, covr, withr, pdist, enetLTS, robmixglm,
+        stringr, glmnet, validate, ECOSolveR, cellWise, crmReg, mice,
+        car, lgr, rpart, missRanger, tidyr
 Description: Provides methods for imputation and visualization of
     missing values. It includes graphical tools to explore the amount, structure
     and patterns of missing and/or imputed values, supporting exploratory
@@ -53,7 +53,7 @@ VignetteBuilder: knitr
 Config/roxygen2/version: 8.0.0
 RoxygenNote: 7.3.3
 NeedsCompilation: yes
-Packaged: 2026-09-01 13:55:48 UTC; matthias
+Packaged: 2026-09-10 20:48:08 UTC; matthias
 Author: Matthias Templ [aut, cre],
   Alexander Kowarik [aut] (ORCID:
     <https://orcid.org/0000-0001-8598-4130>),
@@ -65,4 +65,4 @@ Author: Matthias Templ [aut, cre],
   Bernd Prantner [ctb],
   Wolfgang Rannetbauer [aut]
 Maintainer: Matthias Templ <matthias.templ@gmail.com>
-Date/Publication: 2026-09-02 10:20:02 UTC
+Date/Publication: 2026-09-11 07:50:02 UTC
