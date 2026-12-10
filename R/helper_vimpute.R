@@ -316,6 +316,7 @@ register_restricted_learners <- function() {
               "`formula` must be NULL or a formula object."
             }
           ),
+          per_observation = paradox::p_lgl(default = FALSE),
           robust = paradox::p_lgl(default = FALSE),
           huber_k = paradox::p_dbl(
             lower = .Machine$double.eps,
@@ -423,40 +424,49 @@ register_restricted_learners <- function() {
           contrasts.arg = self$state$contrasts
         )
 
-        constraints <- .restricted_validate_constraints(
-          rules = self$state$rules,
-          lhs = self$state$target,
-          data_pred = newdata,
-          X_pred = X_pred
-        )
-
         save_problem <- isTRUE(pv$save_optimization_problem)
         huber_k <- pv$huber_k
         if (is.null(huber_k)) {
           huber_k <- 1.345
         }
-        beta <- .restricted_ecos_lm(
-          X = model$X_train,
-          y = model$y_train,
-          C = constraints$C,
-          d = constraints$d,
-          Aeq = constraints$Aeq,
-          beq = constraints$beq,
-          robust = isTRUE(pv$robust),
-          huber_k = huber_k,
-          save_optimization_problem = save_problem
-        )
-
-        if (save_problem && is.environment(pv$optimization_problem_store)) {
-          target <- self$state$target
-          previous <- pv$optimization_problem_store[[target]]
-          pv$optimization_problem_store[[target]] <- c(
-            previous,
-            list(attr(beta, "optimization_problem", exact = TRUE))
+        predict_rows <- function(rows) {
+          design <- X_pred[rows, , drop = FALSE]
+          constraints <- .restricted_validate_constraints(
+            rules = self$state$rules,
+            lhs = self$state$target,
+            data_pred = newdata[rows, , drop = FALSE],
+            X_pred = design
           )
-        }
 
-        response <- as.vector(X_pred %*% beta)
+          beta <- .restricted_ecos_lm(
+            X = model$X_train,
+            y = model$y_train,
+            C = constraints$C,
+            d = constraints$d,
+            Aeq = constraints$Aeq,
+            beq = constraints$beq,
+            robust = isTRUE(pv$robust),
+            huber_k = huber_k,
+            save_optimization_problem = save_problem
+          )
+
+          if (save_problem && is.environment(pv$optimization_problem_store)) {
+            target <- self$state$target
+            previous <- pv$optimization_problem_store[[target]]
+            pv$optimization_problem_store[[target]] <- c(
+              previous,
+              list(attr(beta, "optimization_problem", exact = TRUE))
+            )
+          }
+
+          as.vector(design %*% beta)
+        }
+        rows <- seq_len(nrow(X_pred))
+        response <- if (isTRUE(pv$per_observation)) {
+          vapply(rows, predict_rows, numeric(1L))
+        } else {
+          predict_rows(rows)
+        }
         mlr3::PredictionRegr$new(task = task, response = response)
       }
     )
@@ -2047,7 +2057,7 @@ pmm_observed_scores <- function(learner, data_temp, obs_idx, feature_cols,
   tryCatch({
     cols <- unique(c(feature_cols, target_col))
     obs_dt <- as.data.table(data_temp)[obs_idx, cols, with = FALSE]
-    if (anyNA(obs_dt)) {
+    if (method_var != "tabicl2" && anyNA(obs_dt)) {
       obs_dt <- impute_missing_values(obs_dt, data_temp)
     }
     obs_dt <- enforce_factor_levels(obs_dt, factor_levels)
@@ -2415,7 +2425,7 @@ predict_imputations <- function(is_sc, var, data, data_temp, missing_idx, featur
     reg_pred_data <- enforce_factor_levels(reg_pred_data, factor_levels)
     check_all_factor_levels(reg_pred_data, factor_levels)
 
-    if (anyNA(reg_pred_data)) {
+    if (method_var != "tabicl2" && anyNA(reg_pred_data)) {
       reg_pred_data <- impute_missing_values(reg_pred_data, data_temp[missing_idx])
     }
 
@@ -2447,7 +2457,9 @@ predict_imputations <- function(is_sc, var, data, data_temp, missing_idx, featur
       bdt <- set_out_of_range_factor_levels_to_na(bdt, data_temp)
     }
 
-    if (anyNA(bdt)) {
+    # TabICL's fitted Python transformer handles predictor missings in both
+    # training and prediction. Only the task target placeholder is filled below.
+    if (method_var != "tabicl2" && anyNA(bdt)) {
       bdt <- impute_missing_values(bdt, data_temp)
     }
 

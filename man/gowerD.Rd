@@ -25,7 +25,8 @@ gowerD(
 
 \item{data.y}{data frame}
 
-\item{weights}{numeric vector providing weights for the observations in x}
+\item{weights}{finite nonnegative numeric weights, one per input column,
+with a positive finite total over the selected distance variables}
 
 \item{numerical}{names of numerical variables}
 
@@ -35,13 +36,18 @@ gowerD(
 
 \item{mixed}{names of mixed variables}
 
-\item{levOrders}{vector with number of levels for each orders variable}
+\item{levOrders}{vector of positive integer level counts, one for each
+variable in \code{orders}. Ordered factors must have identical levels in both
+inputs, including unused levels. Numeric ordinal variables must contain
+integer ranks from 1 to the corresponding level count, or NA.}
 
 \item{mixed.constant}{vector with length equal to the number of semi-continuous variables specifying the point of the semi-continuous distribution with non-zero probability}
 
 \item{returnIndex}{logical if TRUE return the index of the minimum distance}
 
-\item{nMin}{integer number of values with smallest distance to be returned}
+\item{nMin}{positive integer number of values with smallest distance to be returned.
+If this exceeds the number of donors, a warning is issued and the first donor
+fills the remaining slots with infinite distances.}
 
 \item{returnMin}{logical if the computed distances for the indices should be returned}
 
@@ -64,6 +70,10 @@ contributes up to about 2 (rather than a variable's nominal maximum of 1).
 This sentinel convention departs from Gower's (1971) omit-and-renormalise
 rule and biases nearest-neighbour selection towards records that share the
 same missingness pattern.
+
+Ordinal distances use the full declared scale, including unused levels.
+A single-level ordinal variable contributes zero between observed values;
+missing values still follow the sentinel convention described above.
 
 The distance computation is parallelised with OpenMP where R was built with
 OpenMP support. The number of threads is \code{getOption("VIM.ncores")}; if the

@@ -19,6 +19,22 @@
 #'  combined with \code{spec = } or the flat per-variable arguments.
 #' @param considered_variables
 #'  A character vector of variable names to be either imputed or used as predictors, excluding irrelevant columns from the imputation process. Excluded columns are still returned unchanged by default (see \code{keep_all_columns}).
+#' @param edit_rules Optional `validate::validator()` containing model-agnostic
+#'   linear edits. After each complete sweep (including uncertainty draws),
+#'   numeric imputed cells are jointly projected record-wise; observed cells
+#'   stay fixed. Rules can use excluded columns without making them predictors.
+#'   These edits are independent of `learner_params$restricted$rules`, which
+#'   continues to constrain regression coefficients. Final projection may
+#'   invalidate coefficient-stage rules absent from `edit_rules`.
+#' @param edit_control A [vimpute_edit_control()] object or named list. Default
+#'   scaled weights use observed units, not predictive uncertainty. Only error
+#'   on infeasibility is supported. Adjustable integer columns, nonlinear edits,
+#'   and disjunctions involving multiple adjustable branches are unsupported.
+#'   Fixed-value conditions and row-dependent linear coefficients are supported.
+#'   Projection can move PMM values away from donors and reduce MI variance;
+#'   it does not establish theoretically proper multiple imputation. Per-run
+#'   diagnostics and optional solver problems are attached separately from
+#'   restricted-regression diagnostics. See `vignette("vimpute-edit-restrictions")`.
 #' @param method
 #'  Specifies the imputation method for each variable.
 #'  Can be provided either:
@@ -27,6 +43,7 @@
 #'  Built-in methods:
 #'   - ranger (Random Forest)
 #'   - xgboost (Gradient Boosting)
+#'   - tabicl2 (TabICL 2.2 pretrained regression/classification; see [tabiclImpute()])
 #'   - regularized (glmnet regression/classification)
 #'   - robust (robustbase::lmrob / glmrob)
 #'   - gam (Generalized Additive Model via mgcv::gam)
@@ -70,6 +87,11 @@
 #'  For `restricted`, set `save_optimization_problem = TRUE` to attach the
 #'  exact ECOS problem arguments to the returned object under the
 #'  `restricted_optimization_problems` attribute.
+#'  Set `per_observation = TRUE` to fit separate coefficients for each missing
+#'  observation using all training rows and only that observation's edit constraints.
+#'  When edit rules link missing per-observation targets in a row, the learner
+#'  initializes their missing predictors jointly at the feasible values nearest
+#'  their observed column medians, then fits each target in visit order.
 #'  Set `robust = TRUE` to replace least squares with Huber loss; `huber_k`
 #'  controls its tuning constant and defaults to `1.345`.
 #' @param formula
@@ -302,7 +324,9 @@ vimpute <- function(
     tune_control = NULL,
     predictors = NULL,
     visit_sequence = "asis",
-    spec = NULL
+    spec = NULL,
+    edit_rules = NULL,
+    edit_control = NULL
 ) {
 
   # vimpute() is the single choke point for the mlr3 stack: regressionImp(),
@@ -310,6 +334,9 @@ vimpute <- function(
   # check covers them too. See require_vimpute_deps() for why mlr3 is only
   # suggested.
   require_vimpute_deps()
+  edit_prepared <- .edit_prepare(edit_rules, edit_control)
+  edit_original <- if (!is.null(edit_prepared)) as.data.frame(data) else NULL
+  edit_sweeps <- edit_problems <- NULL
 
   # Everything else reaches mlr3pipelines with ::, but %>>% is an infix
   # operator -- mlr3pipelines::`%>>%`(a, b) would wreck the pipeline chains
@@ -810,6 +837,7 @@ vimpute <- function(
     mi_tuning_log <- NULL
     mi_model_error <- NULL
     run_chains <- vector("list", m)
+    edit_mi_diagnostics <- edit_mi_problems <- if (!is.null(edit_prepared)) vector("list", m) else NULL
 
     for (mi in seq_len(m)) {
       if (verbose) message(sprintf("=== Multiple imputation run %d of %d ===", mi, m))
@@ -817,6 +845,8 @@ vimpute <- function(
       # Recurse with m = 1 to produce one completed dataset per run
       single_result <- vimpute(
         data = data_all_variables,
+        edit_rules = edit_rules,
+        edit_control = edit_control,
         considered_variables = considered_variables,
         method = method,
         pmm = pmm,
@@ -870,6 +900,11 @@ vimpute <- function(
       }
 
       run_chains[[mi]] <- attr(single_result, "chain")
+      if (!is.null(edit_prepared)) {
+        edit_mi_diagnostics[mi] <- list(attr(single_result, "edit_diagnostics"))
+        if (edit_prepared$control$save_optimization_problem)
+          edit_mi_problems[mi] <- list(attr(single_result, "edit_optimization_problems"))
+      }
       if (mi == 1L) {
         mi_model_error <- attr(single_result, "model_error")
       }
@@ -930,7 +965,7 @@ vimpute <- function(
     if (verbose) {
       message("***** Constructing compact 'vimmi' result object")
     }
-    return(attach_restricted_problems(new_vimmi(
+    result <- attach_restricted_problems(new_vimmi(
       data   = vimmi_data,
       imp    = imp_list,
       where  = where_matrix,
@@ -944,7 +979,13 @@ vimpute <- function(
       chain  = chain_arrays,
       seed   = seed,
       model_error = mi_model_error
-    )))
+    ))
+    if (!is.null(edit_prepared)) {
+      attr(result, "edit_diagnostics") <- edit_mi_diagnostics
+      if (edit_prepared$control$save_optimization_problem)
+        attr(result, "edit_optimization_problems") <- edit_mi_problems
+    }
+    return(result)
   }
 
   if (pred_history == TRUE) {
@@ -977,6 +1018,8 @@ vimpute <- function(
   chain_track <- list()
   model_error_track <- setNames(vector("list", length(variables_NA)), variables_NA)
 
+  linked_fills <- .restricted_linked_fills(data, variables_NA, method, learner_params, impute_mask)
+
   # Iterative Imputation for nseq iterations
   for (i in seq_len(nseq)) {
     if(verbose){
@@ -1001,6 +1044,8 @@ vimpute <- function(
       }
       
       data_before <- copy(data)
+      # TRUE for the rows whose value of `var` was observed in the input data
+      target_observed <- !(seq_len(nrow(data)) %in% missing_indices[[var]])
       if(verbose){
         message(paste("***** Select predictors"))
       }
@@ -1054,80 +1099,81 @@ vimpute <- function(
         
         rewrited_formula <- rewrite_formula (selected_formula, target_col) # write formula in the correct way
         
-        # Remove missing values (na.omit)  -> for Training
-        # remove donors not fullfilling donorcond
-        data <- enforce_factor_levels(data, factor_levels)  
-        data_clean <- na.omit(data[donor_mask[[target_col]]])
-        
-        check_all_factor_levels(data_clean, factor_levels)
-        
+        data <- enforce_factor_levels(data, factor_levels)
+        check_all_factor_levels(data, factor_levels)
         is_target_numeric <- is.numeric(data[[target_col]])
-        
-        if (is_target_numeric) {
-          task_mm_na_omit <- mlr3::TaskRegr$new(
-            id = "imputation_task_na_omit",
-            backend = data_clean,
-            target = target_col
-          )
-        } else {
-          task_mm_na_omit <- mlr3::TaskClassif$new(
-            id = "imputation_task_na_omit",
-            backend = data_clean,
-            target = target_col
-          )
-        }
-        
-        # modelmatrix for x variables
-        po_mm_na_omit <- mlr3pipelines::PipeOpModelMatrix$new()
-        po_mm_na_omit$param_set$values$formula <- rewrited_formula
-        rewrited_formula <- as.formula(paste("~", as.character(rewrited_formula)[3]))
-        po_mm_na_omit$param_set$values$formula <- rewrited_formula
-        
-        mm_task_na_omit <- po_mm_na_omit$train(list(task_mm_na_omit))[[1]]
-        data_temp <- mm_task_na_omit$data()
-        data_temp <- as.data.table(data_temp)
-        
-        setnames(data_temp, clean_model_matrix_colnames(names(data_temp)))
-        data_temp <- enforce_factor_levels(data_temp, factor_levels)  
-        check_all_factor_levels(data_temp, factor_levels)
-        
-        # Impute missing values (Median/Mode)  -> for prediction 
-        # Train on complete targets only (mlr3 disallows NA in target)
-        data_train_mm <- data[donor_mask[[target_col]] & !is.na(get(target_col))]
-        if (is_target_numeric) {
-          task_mm <- mlr3::TaskRegr$new(id = "imputation_task_mm", backend = data_train_mm, target = target_col)
-        } else {
-          task_mm <- mlr3::TaskClassif$new(id = "imputation_task_mm", backend = data_train_mm, target = target_col)
-        }
-        
-        pipeline_impute <- mlr3pipelines::po("imputehist") %>>%  # Histogram-based imputation for numeric variables (Median)
-          mlr3pipelines::po("imputemode") %>>%                  # Mode imputation for categorical variables
-          mlr3pipelines::po("modelmatrix", formula = rewrited_formula) #rewrited_formula  # Create design matrix
-        
-        pipeline_impute$train(task_mm)
 
-        # Predict on full data, but ensure target has no NA for task creation
-        data_pred_mm <- copy(data)
-        if (anyNA(data_pred_mm[[target_col]])) {
+        # One design matrix for ALL rows of `data`, in data order. It serves
+        # as training backend (rows `donor_ok_rows`, selected below), as
+        # prediction backend (rows `missing_idx`) and as row reference of the
+        # PMM donor scoring (pmm_observed_scores(), rows `obs_idx`), so its
+        # row i has to be row i of `data`.
+        #
+        # A predictor cell that is still missing (first sweep, or
+        # sequential = FALSE) starts at the median / most frequent level of
+        # the rows the model is trained on, as outside the formula branch.
+        # The design matrix used to be built from the rows that are complete
+        # in every column: the first sweep then trained on the complete cases
+        # only, and the row masks and donor scores pointed at other rows.
+        mm_train_rows <- donor_mask[[target_col]] & target_observed &
+          !is.na(data[[target_col]])
+        mm_feature_cols <- setdiff(names(data), target_col)
+        data_mm <- copy(data)
+        if (anyNA(data_mm[, mm_feature_cols, with = FALSE])) {
+          mm_filled <- impute_missing_values(
+            data_mm[, mm_feature_cols, with = FALSE],
+            data_mm[mm_train_rows, mm_feature_cols, with = FALSE])
+          for (col in mm_feature_cols) {
+            col_values <- mm_filled[[col]]
+            if (anyNA(col_values)) {
+              # column type without a start value in impute_missing_values()
+              # (e.g. logical): most frequent observed value
+              col_observed <- col_values[!is.na(col_values)]
+              if (length(col_observed) > 0L) {
+                col_values[is.na(col_values)] <-
+                  col_observed[which.max(tabulate(match(col_observed, col_observed)))]
+              }
+            }
+            set(data_mm, j = col, value = col_values)
+          }
+        }
+
+        # mlr3 does not allow NA in a task target: placeholder for the task
+        # only, the target of `data_temp` is restored below
+        if (anyNA(data_mm[[target_col]])) {
           if (is_target_numeric) {
-            data_pred_mm[[target_col]][is.na(data_pred_mm[[target_col]])] <-
-              median(data_pred_mm[[target_col]], na.rm = TRUE)
+            data_mm[[target_col]][is.na(data_mm[[target_col]])] <-
+              median(data_mm[[target_col]], na.rm = TRUE)
           } else {
-            mode_value <- names(which.max(table(data_pred_mm[[target_col]], useNA = "no")))
-            data_pred_mm[[target_col]][is.na(data_pred_mm[[target_col]])] <- mode_value
+            mode_value <- names(which.max(table(data_mm[[target_col]], useNA = "no")))
+            data_mm[[target_col]][is.na(data_mm[[target_col]])] <- mode_value
           }
         }
         if (is_target_numeric) {
-          task_mm_pred <- mlr3::TaskRegr$new(id = "imputation_task_mm_pred", backend = data_pred_mm, target = target_col)
+          task_mm <- mlr3::TaskRegr$new(id = "imputation_task_mm", backend = data_mm, target = target_col)
         } else {
-          task_mm_pred <- mlr3::TaskClassif$new(id = "imputation_task_mm_pred", backend = data_pred_mm, target = target_col)
+          task_mm <- mlr3::TaskClassif$new(id = "imputation_task_mm", backend = data_mm, target = target_col)
         }
-        po_task_mm <- pipeline_impute$predict(task_mm_pred)[[1]]
-        mm_data <- po_task_mm$data() # mm_data = transformed data with missings filled in, data_temp = transformed data without missings
-        mm_data <- as.data.table(mm_data)
+
+        # model matrix for the x variables (right-hand side only)
+        rewrited_formula <- as.formula(paste("~", as.character(rewrited_formula)[3]))
+        po_mm <- mlr3pipelines::PipeOpModelMatrix$new()
+        po_mm$param_set$values$formula <- rewrited_formula
+        # mm_data = design matrix of all rows, target with placeholder
+        mm_data <- as.data.table(po_mm$train(list(task_mm))[[1]]$data())
+        if (nrow(mm_data) != nrow(data)) {
+          stop(sprintf(
+            "The design matrix of the formula for '%s' has %d rows instead of %d: a predictor in the formula has missing values that cannot be given a start value.",
+            target_col, nrow(mm_data), nrow(data)))
+        }
         setnames(mm_data, clean_model_matrix_colnames(names(mm_data)))
         mm_data <- enforce_factor_levels(mm_data, factor_levels)
         check_all_factor_levels(mm_data, factor_levels)
+
+        # data_temp = the same design matrix with the target as in `data`
+        # (NA where it has not been imputed yet)
+        data_temp <- copy(mm_data)
+        set(data_temp, j = target_col, value = data[[target_col]])
         
         
         # Identify target transformation
@@ -1177,7 +1223,13 @@ vimpute <- function(
       }
 
       uses_model_matrix_formula <- !isFALSE(selected_formula) && method_var != "restricted"
-      donor_ok_rows <- if (uses_model_matrix_formula) rep(TRUE, nrow(data_temp)) else donor_mask[[target_col]]
+      # Rows a model may be trained on: the donor condition holds and the target
+      # was observed in the input data. From the second sweep on `data` holds
+      # the previous sweep's imputations, so `!is.na(target)` alone no longer
+      # identifies the observed rows; without `target_observed` every model was
+      # refitted on its own imputed values. `data_temp` has one row per row of
+      # `data` in every branch (in the formula branch it is the design matrix).
+      donor_ok_rows <- donor_mask[[target_col]] & target_observed
       
       if (uses_model_matrix_formula && "Intercept" %in% colnames(data_temp)) {
         data_temp <- data_temp[, !colnames(data_temp) %in% "Intercept", with = FALSE]
@@ -1327,8 +1379,19 @@ vimpute <- function(
       # If NA in target variable --> only train with the data that has no NA in Y
       data_y_fill <- data_y_fill[donor_ok_rows & !is.na(get(target_col))]
       
-      # If the learner does not support missing values -> use na.omit()
-      data_y_fill_final <- if (supports_missing) data_y_fill else na.omit(data_y_fill)
+      # Learners without native NA support: a predictor cell that is still
+      # missing (first sweep, or sequential = FALSE) starts at the median / most
+      # frequent level, exactly as in the rows to be predicted further below
+      # (same reference: the rows with an observed target). Every row with an
+      # observed target is therefore used for training. Dropping such rows
+      # instead makes the first sweep train on the complete cases only, and
+      # fall back to a constant when there are none. na.omit() stays as a
+      # safeguard for column types that have no start value.
+      data_y_fill_final <- if (supports_missing) {
+        data_y_fill
+      } else {
+        na.omit(impute_missing_values(data_y_fill, data_y_fill))
+      }
       data_y_fill_final <- enforce_factor_levels(data_y_fill_final, factor_levels) 
       
       
@@ -1390,7 +1453,7 @@ vimpute <- function(
       if(verbose){
         message(paste("***** Create Learner"))
       }
-      max_threads <- max(1L, future::availableCores() - 1L)
+      max_threads <- max(1L, parallelly::availableCores() - 1L)
       if (nrow(data_y_fill_final) < 10000) {
         optimal_threads <- 1
       } else if (nrow(data_y_fill_final) < 100000) {
@@ -1920,7 +1983,10 @@ vimpute <- function(
       if(verbose){
         message(paste("***** NAs in feature variables bearbeiten"))
       }
-      if (method_var == "xgboost") {
+      # These learners consume the original predictors with native NA support.
+      # PipeOpMissInd replaces predictors with indicators; it does not append
+      # them. In particular, TabICL must retain the actual feature values.
+      if (method_var %in% c("xgboost", "tabicl2")) {
         po_x_miss <- NULL  
         
       } else if (supports_missing) {
@@ -2037,7 +2103,13 @@ vimpute <- function(
         supports_missing_cls <- "missings" %in% classif_learner$properties
         
         if (!supports_missing_cls) {
-          # e.g. log_reg: no nas allowed
+          # e.g. log_reg: no nas allowed. Predictors that are still missing
+          # get the median / mode start value (as in the rows to predict), so
+          # no row with an observed target is dropped; complete.cases() stays
+          # as a safeguard for column types without a start value.
+          if (anyNA(class_data)) {
+            class_data <- impute_missing_values(class_data, data_temp)
+          }
           na_rows <- !complete.cases(subset(class_data, select = relevant_features))
           if (any(na_rows)) {
             class_data <- class_data[!na_rows]
@@ -2131,7 +2203,7 @@ vimpute <- function(
         if (method_var == "ranger") supports_missing <- FALSE
         
         po_x_miss_reg <- NULL
-        if (has_na_in_features && supports_missing && method_var != "xgboost") {
+        if (has_na_in_features && supports_missing && !method_var %in% c("xgboost", "tabicl2")) {
           po_x_miss_reg <- mlr3pipelines::po("missind", param_vals = list(
             affect_columns = mlr3pipelines::selector_name(reg_features),
             which = "all",
@@ -2141,7 +2213,9 @@ vimpute <- function(
         
         if (has_na_in_features && !supports_missing) {
           cols <- c(reg_features, var)
-          reg_data <- na.omit(subset(reg_data, select = cols))
+          # start values for predictors that are still missing (see above)
+          reg_data <- na.omit(impute_missing_values(
+            subset(reg_data, select = cols), data_temp))
           reg_data <- enforce_factor_levels(reg_data, factor_levels)
           check_all_factor_levels(reg_data, factor_levels)
         }
@@ -2339,6 +2413,13 @@ vimpute <- function(
             backend_data <- set_out_of_range_factor_levels_to_na(backend_data, data_temp)
           }
           
+          if (method_var == "restricted" && isTRUE(var_learner_params$per_observation)) {
+            for (v in intersect(feature_cols, names(linked_fills))) {
+              fills <- linked_fills[[v]][missing_idx]
+              use <- is.na(backend_data[[v]]) & !is.na(fills)
+              backend_data[[v]][use] <- fills[use]
+            }
+          }
           if (!supports_missing) {
             backend_data <- impute_missing_values(backend_data, data_y_fill)
           }
@@ -2478,6 +2559,25 @@ vimpute <- function(
       }
     }
 ### Variable loop END ###
+
+    if (!is.null(edit_prepared)) {
+      projected <- .project_imputed_values(data, edit_original, impute_mask,
+        edit_rules, prepared = edit_prepared)
+      # Keep model-side covariate encodings; update the numeric target values.
+      # The projector evaluates fixed covariates in their original meaning.
+      # Use the constrained completed values, including preceding uncertainty
+      # draws, for convergence, chain summaries, and the following sweep.
+      for (v in variables_NA) {
+        if (is.numeric(edit_original[[v]]) && !is.object(edit_original[[v]])) {
+          data[[v]] <- projected$data[[v]]
+          convergence_data[[v]] <- data[[v]]
+          if (imp_var) data_new[[v]] <- data[[v]]
+        }
+      }
+      edit_sweeps[i] <- list(projected$diagnostics)
+      if (edit_prepared$control$save_optimization_problem)
+        edit_problems[i] <- list(projected$problems)
+    }
     
 ### *****Stop Criteria Start***** ###################################################################################################
     convergence_result <- check_convergence(
@@ -2542,7 +2642,7 @@ vimpute <- function(
     NULL
   }
 
-  return(attach_restricted_problems(build_vimpute_result(
+  result <- attach_restricted_problems(build_vimpute_result(
     data = data,
     data_new = data_new,
     imp_var = imp_var,
@@ -2559,5 +2659,14 @@ vimpute <- function(
     convergence = convergence_matrix,
     chain = chain_matrices,
     model_error = Filter(Negate(is.null), model_error_track)
-  )))
+  ))
+  if (!is.null(edit_prepared)) {
+    # No postprocessing may silently invalidate the projection.
+    checked <- .project_imputed_values(result, edit_original, impute_mask, edit_rules,
+                                      prepared = edit_prepared, check_only = TRUE)
+    for (v in intersect(names(result), names(edit_original)[vapply(edit_original, is.logical, logical(1))]))
+      result[[v]] <- checked$data[[v]]
+    result <- .edit_attach(result, edit_sweeps, edit_problems)
+  }
+  return(result)
 }

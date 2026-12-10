@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>Restricted regression and model-agnostic edit restrictions with vimpute</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">Restricted regression and model-agnostic
+edit restrictions with vimpute</h1>
+
+
+<div id="TOC">
+<ul>
+<li><a href="#two-different-restriction-mechanisms" id="toc-two-different-restriction-mechanisms">Two different restriction
+mechanisms</a></li>
+<li><a href="#mathematical-setup" id="toc-mathematical-setup">Mathematical setup</a>
+<ul>
+<li><a href="#coefficient-constrained-regression" id="toc-coefficient-constrained-regression">Coefficient-constrained
+regression</a></li>
+<li><a href="#initializing-linked-missing-values-in-one-row" id="toc-initializing-linked-missing-values-in-one-row">Initializing
+linked missing values in one row</a></li>
+<li><a href="#fixed-observations-and-the-feasible-region" id="toc-fixed-observations-and-the-feasible-region">Fixed observations
+and the feasible region</a></li>
+<li><a href="#weighted-value-projection" id="toc-weighted-value-projection">Weighted value projection</a></li>
+<li><a href="#ecos-formulation" id="toc-ecos-formulation">ECOS
+formulation</a></li>
+<li><a href="#an-accounting-example-with-an-analytical-solution" id="toc-an-accounting-example-with-an-analytical-solution">An accounting
+example with an analytical solution</a></li>
+<li><a href="#sequential-and-stochastic-imputation" id="toc-sequential-and-stochastic-imputation">Sequential and stochastic
+imputation</a></li>
+</ul></li>
+<li><a href="#a-structural-business-survey-example" id="toc-a-structural-business-survey-example">A structural
+business-survey example</a></li>
+<li><a href="#ranger-and-xgboost" id="toc-ranger-and-xgboost">Ranger and
+XGBoost</a></li>
+<li><a href="#tabicl-and-mixed-methods" id="toc-tabicl-and-mixed-methods">TabICL and mixed methods</a></li>
+<li><a href="#minimal-example" id="toc-minimal-example">Minimal
+Example</a></li>
+<li><a href="#two-validators-can-deliberately-disagree" id="toc-two-validators-can-deliberately-disagree">Two validators can
+deliberately disagree</a></li>
+<li><a href="#interval-conditional-formula-and-robust-examples" id="toc-interval-conditional-formula-and-robust-examples">Interval,
+conditional, formula and robust examples</a></li>
+<li><a href="#interval-rules" id="toc-interval-rules">Interval
+Rules</a></li>
+<li><a href="#categorical-and-conditional-rules" id="toc-categorical-and-conditional-rules">Categorical and conditional
+rules</a></li>
+<li><a href="#formula-control" id="toc-formula-control">Formula
+Control</a></li>
+<li><a href="#robust-restricted-regression" id="toc-robust-restricted-regression">Robust Restricted
+Regression</a></li>
+<li><a href="#synthetic-lse-data" id="toc-synthetic-lse-data">Synthetic
+LSE Data</a>
+<ul>
+<li><a href="#linked-missing-values-in-10000-records" id="toc-linked-missing-values-in-10000-records">Linked missing values in
+10,000 records</a></li>
+</ul></li>
+<li><a href="#projection-controls" id="toc-projection-controls">Projection controls</a></li>
+<li><a href="#stochastic-and-multiple-imputation" id="toc-stochastic-and-multiple-imputation">Stochastic and multiple
+imputation</a></li>
+<li><a href="#diagnostics" id="toc-diagnostics">Diagnostics</a></li>
+<li><a href="#supported-edits-and-limitations" id="toc-supported-edits-and-limitations">Supported edits and
+limitations</a></li>
+</ul>
+</div>
+
+<p>This vignette covers both coefficient-restricted regression and
+generic projection of completed numeric imputations, using a common
+<code>validate::validator()</code> rule format. It combines the
+restricted regression examples with examples for Ranger, XGBoost,
+TabICL, mixed methods and multiple imputation. Runnable code is
+displayed without execution during package builds;
+<code>validate</code>, <code>ECOSolveR</code> and the optional mlr3
+stack are needed to run it, and TabICL additionally needs its Python
+backend.</p>
+<div id="two-different-restriction-mechanisms" class="section level2">
+<h2>Two different restriction mechanisms</h2>
+<p>Restricted regression constrains the coefficients estimated for
+predictions:
+<code>learner_params = list(restricted = list(rules = model_rules))</code>.
+Generic edit restrictions constrain completed numeric imputation values:
+<code>edit_rules = final_rules</code>. Both arguments take
+<code>validate::validator()</code> objects. They are independent and are
+never merged. The restricted learner still requires its own model rules
+and retains its <code>uncert = &quot;none&quot;</code> override.</p>
+<p>The generic mechanism works with numeric predictions from ranger,
+xgboost, tabicl2, regularized, robust, gam, robgam, restricted, and
+registered numeric learners. One projection follows each complete sweep,
+after stochastic draws and rounding, before convergence and chain
+statistics. Adjusted values feed into the next sweep. Projection is
+joint across target variables and methods.</p>
+</div>
+<div id="mathematical-setup" class="section level2">
+<h2>Mathematical setup</h2>
+<p>The setup separates the model that proposes imputations from the
+edits that make a completed record admissible. Both mechanisms use
+validators, but their optimization variables and objectives differ.</p>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Aspect</th>
+<th align="left">Restricted regression</th>
+<th align="left">Generic value projection</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Rules argument</td>
+<td align="left"><code>learner_params$restricted$rules</code></td>
+<td align="left"><code>edit_rules</code></td>
+</tr>
+<tr class="even">
+<td align="left">Optimization variables</td>
+<td align="left">Regression coefficients</td>
+<td align="left">Eligible imputed numeric cells</td>
+</tr>
+<tr class="odd">
+<td align="left">Applied during</td>
+<td align="left">Coefficient estimation</td>
+<td align="left">After a complete imputation sweep</td>
+</tr>
+<tr class="even">
+<td align="left">Changes the fitted coefficients</td>
+<td align="left">Yes</td>
+<td align="left">No</td>
+</tr>
+<tr class="odd">
+<td align="left">Can couple outputs from different learners</td>
+<td align="left">No joint cross-learner projection</td>
+<td align="left">Yes</td>
+</tr>
+</tbody>
+</table>
+<div id="coefficient-constrained-regression" class="section level3">
+<h3>Coefficient-constrained regression</h3>
+<p>For one target, let <span class="math inline">\(y_O\)</span> contain
+its observed responses, <span class="math inline">\(X_O\)</span> the
+corresponding predictor design matrix, and <span class="math inline">\(X_M\)</span> the design matrix for rows whose
+target is missing. With the default
+<code>per_observation = FALSE</code>, restricted least squares
+estimates</p>
+<p><span class="math display">\[
+\widehat\beta
+=\operatorname*{arg\,min}_{\beta}\frac12\|y_O-X_O\beta\|_2^2
+\quad\text{subject to}\quad
+C\beta\le d,\qquad H\beta=g.
+\]</span></p>
+<p>The matrices <span class="math inline">\(C,H\)</span> and right-hand
+sides <span class="math inline">\(d,g\)</span> come from
+<code>model_rules</code> after substituting the other columns. For
+example, row-wise target bounds <span class="math inline">\(\ell_i\le
+x_i^T\beta\le u_i\)</span> become linear inequalities on the same
+coefficient vector. An equality on a prediction becomes an equality on
+that vector. The resulting missing-target predictions are <span class="math inline">\(X_M\widehat\beta\)</span>. All constrained rows
+share coefficients, so individually feasible bounds can still be
+incompatible with a single fitted regression model.</p>
+<p>With <code>per_observation = TRUE</code>, each missing row <span class="math inline">\(i\)</span> gets its own coefficient vector <span class="math inline">\(\widehat\beta_i\)</span>. Each fit uses the same
+observed training responses and design matrix, but applies only the
+constraints for row <span class="math inline">\(i\)</span>. The
+prediction is <span class="math inline">\(x_i^T\widehat\beta_i\)</span>.
+Two businesses with identical model predictors can therefore receive
+different turnover estimates when their observed accounting components
+require different totals. This entails one constrained fit per missing
+row for each target.</p>
+<p>With <code>robust = TRUE</code>, the same coefficient constraints are
+retained and the least-squares objective is replaced by a standardized
+Huber loss:</p>
+<p><span class="math display">\[
+\min_{\beta}\sum_{i\in O}\rho_k\!\left(
+\frac{y_i-x_i^T\beta}{s}\right),\qquad
+\rho_k(r)=
+\begin{cases}
+\tfrac12 r^2,&amp; |r|\le k,\\
+k|r|-\tfrac12 k^2,&amp; |r|&gt;k.
+\end{cases}
+\]</span></p>
+<p>Here <span class="math inline">\(s\)</span> is the residual scale
+used by the restricted learner and <span class="math inline">\(k\)</span> is <code>huber_k</code>. Robust fitting
+changes the influence of observed outliers; it does not change which
+coefficient restrictions are imposed.</p>
+</div>
+<div id="initializing-linked-missing-values-in-one-row" class="section level3">
+<h3>Initializing linked missing values in one row</h3>
+<p>Suppose turnover <span class="math inline">\(T\)</span> and
+intermediate consumption <span class="math inline">\(C\)</span> are both
+missing for a business whose observed gross value added is 30. The edit
+requires <span class="math inline">\(T-C=30\)</span>. If the observed
+column medians are 100 for turnover and 80 for consumption, filling each
+cell with its median would give a difference of only 20.</p>
+<p>When both targets use <code>per_observation = TRUE</code>,
+<code>vimpute()</code> uses these medians as starting points for a joint
+calculation. With just this edit, it chooses the pair minimizing <span class="math inline">\((T-100)^2 + (C-80)^2\)</span> subject to <span class="math inline">\(T-C=30\)</span>. The result is <strong>105 for
+turnover and 75 for consumption</strong>. If other edits also constrain
+these amounts, such as a turnover total fixed by observed domestic sales
+and exports, the initialization enforces those edits at the same
+time.</p>
+<p>These values supply missing predictors during prediction. If turnover
+is visited first, its coefficient fit can use 75 for the still-missing
+consumption value. When consumption is visited, its fit uses the
+turnover just imputed. The training responses come from observed data.
+Joint initialization is triggered only when an edit references multiple
+missing per-observation targets in that row.</p>
+</div>
+<div id="fixed-observations-and-the-feasible-region" class="section level3">
+<h3>Fixed observations and the feasible region</h3>
+<p>For record <span class="math inline">\(i\)</span>, let <span class="math inline">\(M_i\)</span> denote the originally eligible
+numeric imputation cells, including cells selected by
+<code>makeNA</code>, and <span class="math inline">\(O_i\)</span> the
+fixed cells. Columns excluded from imputation are fixed too. Let <span class="math inline">\(o_i\)</span> be their values and <span class="math inline">\(\widehat x_{i,M_i}\)</span> the imputations after
+prediction and any configured stochastic operations. Different entries
+may come from different learners.</p>
+<p>Consider full-record linear edits</p>
+<p><span class="math display">\[
+\widetilde A_{i,M_i}x_{i,M_i}
++\widetilde A_{i,O_i}o_i\le\widetilde b_i,
+\qquad
+\widetilde E_{i,M_i}x_{i,M_i}
++\widetilde E_{i,O_i}o_i=\widetilde f_i.
+\]</span></p>
+<p>Substituting fixed values gives</p>
+<p><span class="math display">\[
+A_i=\widetilde A_{i,M_i},\quad
+b_i=\widetilde b_i-\widetilde A_{i,O_i}o_i,
+\qquad
+E_i=\widetilde E_{i,M_i},\quad
+f_i=\widetilde f_i-\widetilde E_{i,O_i}o_i.
+\]</span></p>
+<p>The feasible region is <span class="math inline">\(\mathcal
+C_i=\{x:A_ix\le b_i,\ E_ix=f_i\}\)</span>. Conditions evaluated from
+fixed categorical or numeric values select the active linear edits for
+that record. Fixed observations are substituted exactly; they are not
+assigned large penalty weights. A violation involving only fixed values
+is therefore infeasible and raises an error.</p>
+</div>
+<div id="weighted-value-projection" class="section level3">
+<h3>Weighted value projection</h3>
+<p>With positive diagonal weights <span class="math inline">\(W_i=\operatorname{diag}(w_{ij}:j\in M_i)\)</span>,
+the generic stage solves independently for each record</p>
+<p><span class="math display">\[
+\boxed{
+x^*_{i,M_i}
+=\operatorname*{arg\,min}_{x\in\mathcal C_i}
+\frac12(x-\widehat x_{i,M_i})^T
+W_i(x-\widehat x_{i,M_i})
+}.
+\]</span></p>
+<p>For a nonempty supported closed convex feasible region, positive
+weights give a unique projection. Feasible predictions are preserved
+exactly without a solver call. Cells absent from the active constraints
+also remain unchanged. An empty feasible region produces an error;
+solver status, finite solutions and absolute constraint residuals are
+checked before accepting any adjustment. The implementation accepts
+residuals within <code>tolerance</code> and represents strict
+inequalities using an interior margin.</p>
+<p>Equal weights measure changes in original units. Scaled weights use
+<span class="math inline">\(w_{ij}=1/s_j^2\)</span>, where <span class="math inline">\(s_j\)</span> is an observed variable scale, so the
+objective measures squared standardized adjustments. Larger weights make
+changes more costly. An alternative is to use weights <span class="math inline">\(1/\widehat\sigma_{ij}^2\)</span> based on
+predictive uncertainty. Automatic predictive-uncertainty weighting is
+not implemented: observed scales are not predictive standard deviations,
+and the current named weight vector is common across records.</p>
+</div>
+<div id="ecos-formulation" class="section level3">
+<h3>ECOS formulation</h3>
+<p>Let <span class="math inline">\(D_i=W_i^{1/2}\)</span>. The
+identity-design least-squares formulation from the setup is</p>
+<p><span class="math display">\[
+X_i=D_i,\qquad y_i=D_i\widehat x_{i,M_i},\qquad
+\|X_ix-y_i\|_2^2
+=(x-\widehat x_{i,M_i})^TW_i(x-\widehat x_{i,M_i}).
+\]</span></p>
+<p>The implementation uses the equivalent centered coordinates <span class="math inline">\(z=D_i(x-\widehat x_{i,M_i})\)</span> and the
+second-order cone problem</p>
+<p><span class="math display">\[
+\min_{z,t}t\quad\text{subject to}\quad
+\|z\|_2\le t,
+\]</span> <span class="math display">\[
+A_iD_i^{-1}z\le b_i-A_i\widehat x_{i,M_i},\qquad
+E_iD_i^{-1}z=f_i-E_i\widehat x_{i,M_i}.
+\]</span></p>
+<p>Minimizing the norm gives the same adjusted values as minimizing half
+its square. Each problem involves only one record’s relevant imputed
+cells; no dense optimization matrix spans all missing cells in the
+dataset.</p>
+</div>
+<div id="an-accounting-example-with-an-analytical-solution" class="section level3">
+<h3>An accounting example with an analytical solution</h3>
+<p>For equality-only edits with independent rows of <span class="math inline">\(E\)</span>, the solution is</p>
+<p><span class="math display">\[
+x^*=\widehat x-W^{-1}E^T
+(EW^{-1}E^T)^{-1}(E\widehat x-f).
+\]</span></p>
+<p>Consider turnover <span class="math inline">\(T\)</span>, costs <span class="math inline">\(C\)</span> and profit <span class="math inline">\(P\)</span>, with <span class="math inline">\(T=C+P\)</span>. If all three are imputed as <span class="math inline">\((100,70,40)\)</span> and <span class="math inline">\(W=I\)</span>, then <span class="math inline">\(E=(1,-1,-1)\)</span> and the residual is <span class="math inline">\(-10\)</span>. The projection is</p>
+<p><span class="math display">\[
+(T^*,C^*,P^*)=
+\left(\frac{310}{3},\frac{200}{3},\frac{110}{3}\right).
+\]</span></p>
+<p>If turnover is observed at 100, it stays exactly 100 and only <span class="math inline">\((C,P)\)</span> can move. Equal weights give <span class="math inline">\((C^*,P^*)=(65,35)\)</span>. For arbitrary positive
+weights,</p>
+<p><span class="math display">\[
+C^*=70-\frac{10w_P}{w_C+w_P},\qquad
+P^*=40-\frac{10w_C}{w_C+w_P}.
+\]</span></p>
+<p>For example, user-supplied <span class="math inline">\(w_C=1/15^2\)</span> and <span class="math inline">\(w_P=1/10^2\)</span> give <span class="math inline">\(C^*\approx63.077\)</span> and <span class="math inline">\(P^*\approx36.923\)</span>. If nonnegativity
+constraints are also imposed, these examples already satisfy them;
+otherwise active bounds must be included in the joint optimization.</p>
+</div>
+<div id="sequential-and-stochastic-imputation" class="section level3">
+<h3>Sequential and stochastic imputation</h3>
+<p>For a sequential sweep <span class="math inline">\(s\)</span>, write
+the learner-and-uncertainty update as <span class="math inline">\(\widehat
+x^{(s)}=F_s(x^{(s-1)},\varepsilon_s)\)</span>. The completed sweep is
+then projected record by record:</p>
+<p><span class="math display">\[
+x^{(s)}_i=P_{\mathcal C_i}^{W_i}
+\bigl(\widehat x^{(s)}_i\bigr).
+\]</span></p>
+<p>Convergence and the next sweep use <span class="math inline">\(x^{(s)}\)</span>, so they reflect the adjusted
+values. With <code>sequential = FALSE</code>, this sequence runs once.
+With multiple imputation, it runs separately for every imputed dataset.
+The order is</p>
+<p><span class="math display">\[
+\text{prediction}\longrightarrow
+\text{stochastic imputation, if configured}\longrightarrow
+\text{joint projection}\longrightarrow
+\text{convergence or return}.
+\]</span></p>
+<p>The restricted learner retains its existing
+<code>uncert = &quot;none&quot;</code> override. For other learners, projection
+can move a PMM draw away from its donor or alter the distribution of a
+residual or normal-error draw. Sample-and-project generally does not
+sample from the constrained conditional law,</p>
+<p><span class="math display">\[
+p(x_M\mid x_O,\mathcal C)
+\propto p(x_M\mid x_O)\,\mathbf 1\{x\in\mathcal C\}.
+\]</span></p>
+<p>This expression applies when the admissible set has positive
+probability. For exact equalities under continuous predictions, the
+equality surface has probability zero; a constrained sampling model
+needs a suitable parameterization or conditional distribution on that
+surface. Constrained probabilistic sampling and edit-aware model
+training remain research extensions, rather than guarantees of the
+present projection method.</p>
+</div>
+</div>
+<div id="a-structural-business-survey-example" class="section level2">
+<h2>A structural business-survey example</h2>
+<p>The bundled <code>lse_synthetic</code> dataset and
+<code>lse_synthetic_rules</code> provide a wider structural
+business-survey example. Here we take its continuous turnover components
+and impose a compact subset of linear edits. Convert integer storage
+explicitly when the variables are intended to represent continuous
+amounts. Discrete employee counts are outside this continuous
+optimizer.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">library</span>(VIM)</span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a><span class="fu">data</span>(lse_synthetic, <span class="at">package =</span> <span class="st">&quot;VIM&quot;</span>)</span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a>cols <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;turnover_total&quot;</span>, <span class="st">&quot;turnover_domestic&quot;</span>, <span class="st">&quot;turnover_exports&quot;</span>, <span class="st">&quot;onace_section&quot;</span>)</span>
+<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a>business <span class="ot">&lt;-</span> lse_synthetic[<span class="fu">seq_len</span>(<span class="dv">100</span>), cols]</span>
+<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a>business[cols[<span class="dv">1</span><span class="sc">:</span><span class="dv">3</span>]] <span class="ot">&lt;-</span> <span class="fu">lapply</span>(business[cols[<span class="dv">1</span><span class="sc">:</span><span class="dv">3</span>]], as.numeric)</span>
+<span id="cb1-6"><a href="#cb1-6" tabindex="-1"></a>business<span class="sc">$</span>turnover_total[<span class="dv">1</span><span class="sc">:</span><span class="dv">10</span>] <span class="ot">&lt;-</span> <span class="cn">NA_real_</span></span>
+<span id="cb1-7"><a href="#cb1-7" tabindex="-1"></a>business<span class="sc">$</span>turnover_domestic[<span class="dv">5</span><span class="sc">:</span><span class="dv">15</span>] <span class="ot">&lt;-</span> <span class="cn">NA_real_</span></span>
+<span id="cb1-8"><a href="#cb1-8" tabindex="-1"></a>business<span class="sc">$</span>turnover_exports[<span class="dv">8</span><span class="sc">:</span><span class="dv">18</span>] <span class="ot">&lt;-</span> <span class="cn">NA_real_</span></span>
+<span id="cb1-9"><a href="#cb1-9" tabindex="-1"></a>final_rules <span class="ot">&lt;-</span> validate<span class="sc">::</span><span class="fu">validator</span>(</span>
+<span id="cb1-10"><a href="#cb1-10" tabindex="-1"></a>  <span class="at">accounting =</span> turnover_total <span class="sc">==</span> turnover_domestic <span class="sc">+</span> turnover_exports,</span>
+<span id="cb1-11"><a href="#cb1-11" tabindex="-1"></a>  turnover_total <span class="sc">&gt;=</span> <span class="dv">0</span>,</span>
+<span id="cb1-12"><a href="#cb1-12" tabindex="-1"></a>  turnover_domestic <span class="sc">&gt;=</span> <span class="dv">0</span>,</span>
+<span id="cb1-13"><a href="#cb1-13" tabindex="-1"></a>  turnover_exports <span class="sc">&gt;=</span> <span class="dv">0</span></span>
+<span id="cb1-14"><a href="#cb1-14" tabindex="-1"></a>)</span></code></pre></div>
+<p>Rules may use fixed columns excluded by
+<code>considered_variables</code>; these columns are read from the
+original input and do not become model predictors. A missing fixed rule
+value raises an error. Observed cells remain fixed, so an observed
+record violating an edit cannot be repaired by changing its
+observations.</p>
+</div>
+<div id="ranger-and-xgboost" class="section level2">
+<h2>Ranger and XGBoost</h2>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a>rf <span class="ot">&lt;-</span> <span class="fu">vimpute</span>(business, <span class="at">method =</span> <span class="st">&quot;ranger&quot;</span>, <span class="at">edit_rules =</span> final_rules,</span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>  <span class="at">learner_params =</span> <span class="fu">list</span>(<span class="at">ranger =</span> <span class="fu">list</span>(<span class="at">num.trees =</span> <span class="dv">100</span><span class="dt">L</span>)),</span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>  <span class="at">sequential =</span> <span class="cn">FALSE</span>, <span class="at">uncert =</span> <span class="st">&quot;none&quot;</span>, <span class="at">seed =</span> <span class="dv">1</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>boost <span class="ot">&lt;-</span> <span class="fu">vimpute</span>(business, <span class="at">method =</span> <span class="st">&quot;xgboost&quot;</span>, <span class="at">edit_rules =</span> final_rules,</span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>  <span class="at">learner_params =</span> <span class="fu">list</span>(<span class="at">xgboost =</span> <span class="fu">list</span>(<span class="at">nrounds =</span> <span class="dv">30</span><span class="dt">L</span>)),</span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>  <span class="at">sequential =</span> <span class="cn">TRUE</span>, <span class="at">nseq =</span> <span class="dv">3</span><span class="dt">L</span>, <span class="at">uncert =</span> <span class="st">&quot;none&quot;</span>, <span class="at">seed =</span> <span class="dv">1</span>)</span></code></pre></div>
+</div>
+<div id="tabicl-and-mixed-methods" class="section level2">
+<h2>TabICL and mixed methods</h2>
+<p>TabICL needs the optional Python environment described in
+<code>tabiclImpute()</code>. The example is displayed rather than run
+during package builds, so it cannot download checkpoints. Its model is
+independent of the ECOS projection.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>tab <span class="ot">&lt;-</span> <span class="fu">vimpute</span>(business, <span class="at">method =</span> <span class="st">&quot;tabicl2&quot;</span>, <span class="at">edit_rules =</span> final_rules,</span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>  <span class="at">learner_params =</span> <span class="fu">list</span>(<span class="at">tabicl2 =</span> <span class="fu">list</span>(<span class="at">finetune =</span> <span class="cn">FALSE</span>, <span class="at">device =</span> <span class="st">&quot;cpu&quot;</span>)),</span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>  <span class="at">sequential =</span> <span class="cn">FALSE</span>, <span class="at">uncert =</span> <span class="st">&quot;none&quot;</span>, <span class="at">seed =</span> <span class="dv">1</span>)</span></code></pre></div>
+<p>The next example mixes coefficient-restricted regression, Ranger and
+TabICL. The accounting identity is imposed once on the joint completed
+record after all three models produce their imputations.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a>model_rules <span class="ot">&lt;-</span> validate<span class="sc">::</span><span class="fu">validator</span>(turnover_total <span class="sc">&gt;=</span> <span class="dv">0</span>)</span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>mixed <span class="ot">&lt;-</span> <span class="fu">vimpute</span>(business,</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a>  <span class="at">method =</span> <span class="fu">list</span>(<span class="at">turnover_total =</span> <span class="st">&quot;restricted&quot;</span>, <span class="at">turnover_domestic =</span> <span class="st">&quot;ranger&quot;</span>,</span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a>                <span class="at">turnover_exports =</span> <span class="st">&quot;tabicl2&quot;</span>),</span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a>  <span class="at">learner_params =</span> <span class="fu">list</span>(</span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a>    <span class="at">turnover_total =</span> <span class="fu">list</span>(<span class="at">rules =</span> model_rules),</span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a>    <span class="at">turnover_domestic =</span> <span class="fu">list</span>(<span class="at">num.trees =</span> <span class="dv">100</span><span class="dt">L</span>),</span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a>    <span class="at">turnover_exports =</span> <span class="fu">list</span>(<span class="at">device =</span> <span class="st">&quot;cpu&quot;</span>, <span class="at">finetune =</span> <span class="cn">FALSE</span>)),</span>
+<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a>  <span class="at">edit_rules =</span> final_rules,</span>
+<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a>  <span class="at">edit_control =</span> <span class="fu">vimpute_edit_control</span>(<span class="at">weights =</span> <span class="st">&quot;scaled&quot;</span>),</span>
+<span id="cb5-11"><a href="#cb5-11" tabindex="-1"></a>  <span class="at">sequential =</span> <span class="cn">TRUE</span>, <span class="at">nseq =</span> <span class="dv">3</span><span class="dt">L</span>, <span class="at">uncert =</span> <span class="st">&quot;none&quot;</span>, <span class="at">seed =</span> <span class="dv">1</span>)</span></code></pre></div>
+</div>
+<div id="minimal-example" class="section level2">
+<h2>Minimal Example</h2>
+<p>The smallest useful example is a lower bound. Here the observed data
+suggest a line through <code>(x, y)</code>, but the missing value is
+constrained to be at least 4. The imputation indicator
+<code>y_imp</code> marks the cell filled by <code>vimpute()</code>.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">library</span>(VIM)</span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a>small_data <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a>  <span class="at">y =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">2</span>, <span class="cn">NA</span>),</span>
+<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a>  <span class="at">x =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>)</span>
+<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a>)</span>
+<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a></span>
+<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a>rules <span class="ot">&lt;-</span> validate<span class="sc">::</span><span class="fu">validator</span>(y <span class="sc">&gt;=</span> <span class="dv">4</span>)</span>
+<span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a></span>
+<span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a>small_imp <span class="ot">&lt;-</span> <span class="fu">vimpute</span>(</span>
+<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a>  small_data,</span>
+<span id="cb6-12"><a href="#cb6-12" tabindex="-1"></a>  <span class="at">method =</span> <span class="fu">list</span>(<span class="at">y =</span> <span class="st">&quot;restricted&quot;</span>),</span>
+<span id="cb6-13"><a href="#cb6-13" tabindex="-1"></a>  <span class="at">pmm =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb6-14"><a href="#cb6-14" tabindex="-1"></a>  <span class="at">sequential =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb6-15"><a href="#cb6-15" tabindex="-1"></a>  <span class="at">learner_params =</span> <span class="fu">list</span>(</span>
+<span id="cb6-16"><a href="#cb6-16" tabindex="-1"></a>    <span class="at">restricted =</span> <span class="fu">list</span>(</span>
+<span id="cb6-17"><a href="#cb6-17" tabindex="-1"></a>      <span class="at">rules =</span> rules,</span>
+<span id="cb6-18"><a href="#cb6-18" tabindex="-1"></a>      <span class="at">save_optimization_problem =</span> <span class="cn">TRUE</span></span>
+<span id="cb6-19"><a href="#cb6-19" tabindex="-1"></a>    )</span>
+<span id="cb6-20"><a href="#cb6-20" tabindex="-1"></a>  )</span>
+<span id="cb6-21"><a href="#cb6-21" tabindex="-1"></a>)</span>
+<span id="cb6-22"><a href="#cb6-22" tabindex="-1"></a></span>
+<span id="cb6-23"><a href="#cb6-23" tabindex="-1"></a>small_imp</span></code></pre></div>
+<p>The imputed value satisfies the model rule. Observed values 1 and 2
+stay unchanged even though they fail that rule: the legacy restricted
+learner constrains its missing-target predictions. Passing the
+unconditional rule <code>y &gt;= 4</code> as <code>edit_rules</code>
+would raise an error because the generic stage also checks the fixed
+observations. The saved optimization problem can be inspected when
+<code>save_optimization_problem = TRUE</code>.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a><span class="fu">all</span>(validate<span class="sc">::</span><span class="fu">values</span>(validate<span class="sc">::</span><span class="fu">confront</span>(</span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>  small_imp[small_imp<span class="sc">$</span>y_imp, , <span class="at">drop =</span> <span class="cn">FALSE</span>], rules</span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>)))</span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a></span>
+<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a><span class="fu">names</span>(<span class="fu">attr</span>(small_imp, <span class="st">&quot;restricted_optimization_problems&quot;</span>))</span></code></pre></div>
+</div>
+<div id="two-validators-can-deliberately-disagree" class="section level2">
+<h2>Two validators can deliberately disagree</h2>
+<p>The coefficient stage below predicts at least four in the missing
+row. The generic stage independently restricts that row to at most
+three. It changes that prediction to three. Only the generic validator
+is guaranteed for the final output: parameter-stage rules not included
+there may cease to hold.</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a>d <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">y =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">2</span>, <span class="cn">NA_real_</span>), <span class="at">x =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>))</span>
+<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a>model_rules <span class="ot">&lt;-</span> validate<span class="sc">::</span><span class="fu">validator</span>(y <span class="sc">&gt;=</span> <span class="dv">4</span>)</span>
+<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a>final_rules <span class="ot">&lt;-</span> validate<span class="sc">::</span><span class="fu">validator</span>(<span class="cf">if</span> (x <span class="sc">&gt;</span> <span class="dv">2</span>) y <span class="sc">&lt;=</span> <span class="dv">3</span>)</span>
+<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">vimpute</span>(d, <span class="at">method =</span> <span class="st">&quot;restricted&quot;</span>,</span>
+<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a>  <span class="at">learner_params =</span> <span class="fu">list</span>(<span class="at">restricted =</span> <span class="fu">list</span>(<span class="at">rules =</span> model_rules,</span>
+<span id="cb8-6"><a href="#cb8-6" tabindex="-1"></a>    <span class="at">save_optimization_problem =</span> <span class="cn">TRUE</span>)),</span>
+<span id="cb8-7"><a href="#cb8-7" tabindex="-1"></a>  <span class="at">edit_rules =</span> final_rules,</span>
+<span id="cb8-8"><a href="#cb8-8" tabindex="-1"></a>  <span class="at">edit_control =</span> <span class="fu">list</span>(<span class="at">save_optimization_problem =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb8-9"><a href="#cb8-9" tabindex="-1"></a>  <span class="at">sequential =</span> <span class="cn">FALSE</span>, <span class="at">uncert =</span> <span class="st">&quot;none&quot;</span>)</span></code></pre></div>
+</div>
+<div id="interval-conditional-formula-and-robust-examples" class="section level2">
+<h2>Interval, conditional, formula and robust examples</h2>
+<p>The following examples reproduce the interval, conditional, formula
+and robust regression scenarios of the original restricted regression
+vignette. Each passes the numeric rules explicitly to both
+<code>learner_params</code> and <code>edit_rules</code>: the first
+constrains the restricted model, and the second checks the completed
+records and projects any remaining violations. All observed records in
+these examples satisfy the final edits. To run only the original
+coefficient restrictions, omit <code>edit_rules</code>.</p>
+<p>These examples require the optional restricted-regression
+dependencies, including <code>validate</code>, <code>ECOSolveR</code>
+and the mlr3 stack. Like the other examples in this vignette, they are
+displayed without execution during package builds.</p>
+</div>
+<div id="interval-rules" class="section level2">
+<h2>Interval Rules</h2>
+<p>Restricted regression is most natural when variables have row-wise
+lower and upper bounds. In this example <code>amount</code> is imputed
+while every completed value must remain between its corresponding
+<code>lower</code> and <code>upper</code> columns.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">42</span>)</span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a>n <span class="ot">&lt;-</span> <span class="dv">100</span><span class="dt">L</span></span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a></span>
+<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a>bounded_data <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a>  <span class="at">x1 =</span> stats<span class="sc">::</span><span class="fu">runif</span>(n, <span class="dv">0</span>, <span class="dv">10</span>),</span>
+<span id="cb9-6"><a href="#cb9-6" tabindex="-1"></a>  <span class="at">x2 =</span> stats<span class="sc">::</span><span class="fu">runif</span>(n, <span class="sc">-</span><span class="dv">2</span>, <span class="dv">2</span>)</span>
+<span id="cb9-7"><a href="#cb9-7" tabindex="-1"></a>)</span>
+<span id="cb9-8"><a href="#cb9-8" tabindex="-1"></a>bounded_data<span class="sc">$</span>amount <span class="ot">&lt;-</span> <span class="dv">20</span> <span class="sc">+</span> <span class="fl">1.5</span> <span class="sc">*</span> bounded_data<span class="sc">$</span>x1 <span class="sc">-</span> <span class="fl">0.75</span> <span class="sc">*</span> bounded_data<span class="sc">$</span>x2</span>
+<span id="cb9-9"><a href="#cb9-9" tabindex="-1"></a>bounded_data<span class="sc">$</span>lower <span class="ot">&lt;-</span> bounded_data<span class="sc">$</span>amount <span class="sc">-</span> <span class="fl">0.5</span></span>
+<span id="cb9-10"><a href="#cb9-10" tabindex="-1"></a>bounded_data<span class="sc">$</span>upper <span class="ot">&lt;-</span> bounded_data<span class="sc">$</span>amount <span class="sc">+</span> <span class="fl">0.5</span></span>
+<span id="cb9-11"><a href="#cb9-11" tabindex="-1"></a>bounded_data <span class="ot">&lt;-</span> bounded_data[, <span class="fu">c</span>(<span class="st">&quot;amount&quot;</span>, <span class="st">&quot;x1&quot;</span>, <span class="st">&quot;x2&quot;</span>, <span class="st">&quot;lower&quot;</span>, <span class="st">&quot;upper&quot;</span>)]</span>
+<span id="cb9-12"><a href="#cb9-12" tabindex="-1"></a></span>
+<span id="cb9-13"><a href="#cb9-13" tabindex="-1"></a>missing_idx <span class="ot">&lt;-</span> <span class="fu">sample.int</span>(n, <span class="dv">20</span><span class="dt">L</span>)</span>
+<span id="cb9-14"><a href="#cb9-14" tabindex="-1"></a>bounded_missing <span class="ot">&lt;-</span> bounded_data</span>
+<span id="cb9-15"><a href="#cb9-15" tabindex="-1"></a>bounded_missing<span class="sc">$</span>amount[missing_idx] <span class="ot">&lt;-</span> <span class="cn">NA_real_</span></span>
+<span id="cb9-16"><a href="#cb9-16" tabindex="-1"></a></span>
+<span id="cb9-17"><a href="#cb9-17" tabindex="-1"></a>bounded_rules <span class="ot">&lt;-</span> validate<span class="sc">::</span><span class="fu">validator</span>(</span>
+<span id="cb9-18"><a href="#cb9-18" tabindex="-1"></a>  amount <span class="sc">&gt;=</span> lower,</span>
+<span id="cb9-19"><a href="#cb9-19" tabindex="-1"></a>  amount <span class="sc">&lt;=</span> upper,</span>
+<span id="cb9-20"><a href="#cb9-20" tabindex="-1"></a>  amount <span class="sc">&gt;=</span> <span class="dv">0</span>,</span>
+<span id="cb9-21"><a href="#cb9-21" tabindex="-1"></a>  lower <span class="sc">&lt;=</span> upper</span>
+<span id="cb9-22"><a href="#cb9-22" tabindex="-1"></a>)</span>
+<span id="cb9-23"><a href="#cb9-23" tabindex="-1"></a></span>
+<span id="cb9-24"><a href="#cb9-24" tabindex="-1"></a>bounded_imp <span class="ot">&lt;-</span> <span class="fu">vimpute</span>(</span>
+<span id="cb9-25"><a href="#cb9-25" tabindex="-1"></a>  bounded_missing,</span>
+<span id="cb9-26"><a href="#cb9-26" tabindex="-1"></a>  <span class="at">method =</span> <span class="fu">list</span>(<span class="at">amount =</span> <span class="st">&quot;restricted&quot;</span>),</span>
+<span id="cb9-27"><a href="#cb9-27" tabindex="-1"></a>  <span class="at">pmm =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb9-28"><a href="#cb9-28" tabindex="-1"></a>  <span class="at">sequential =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb9-29"><a href="#cb9-29" tabindex="-1"></a>  <span class="at">edit_rules =</span> bounded_rules,</span>
+<span id="cb9-30"><a href="#cb9-30" tabindex="-1"></a>  <span class="at">learner_params =</span> <span class="fu">list</span>(<span class="at">amount =</span> <span class="fu">list</span>(<span class="at">rules =</span> bounded_rules))</span>
+<span id="cb9-31"><a href="#cb9-31" tabindex="-1"></a>)</span>
+<span id="cb9-32"><a href="#cb9-32" tabindex="-1"></a></span>
+<span id="cb9-33"><a href="#cb9-33" tabindex="-1"></a><span class="fu">head</span>(bounded_imp[bounded_imp<span class="sc">$</span>amount_imp, <span class="fu">c</span>(<span class="st">&quot;amount&quot;</span>, <span class="st">&quot;lower&quot;</span>, <span class="st">&quot;upper&quot;</span>)])</span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a>completed <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(bounded_imp)[, <span class="fu">names</span>(bounded_data), drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="fu">sum</span>(bounded_imp<span class="sc">$</span>amount_imp)</span>
+<span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a><span class="fu">all</span>(validate<span class="sc">::</span><span class="fu">values</span>(validate<span class="sc">::</span><span class="fu">confront</span>(completed, bounded_rules)))</span></code></pre></div>
+</div>
+<div id="categorical-and-conditional-rules" class="section level2">
+<h2>Categorical and conditional rules</h2>
+<p>Rules can also involve categorical predictors and conditional logic.
+The restricted learner uses the edit rules only to constrain the imputed
+target; the remaining columns can be numeric or categorical
+predictors.</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a>categorical_data <span class="ot">&lt;-</span> bounded_missing</span>
+<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a>categorical_data<span class="sc">$</span>c1 <span class="ot">&lt;-</span> <span class="fu">factor</span>(<span class="fu">rep</span>(<span class="fu">c</span>(<span class="st">&quot;A&quot;</span>, <span class="st">&quot;B&quot;</span>, <span class="st">&quot;C&quot;</span>), <span class="at">length.out =</span> n))</span>
+<span id="cb11-3"><a href="#cb11-3" tabindex="-1"></a>categorical_data<span class="sc">$</span>c2 <span class="ot">&lt;-</span> <span class="fu">factor</span>(<span class="fu">rep</span>(<span class="fu">c</span>(<span class="st">&quot;B&quot;</span>, <span class="st">&quot;C&quot;</span>, <span class="st">&quot;A&quot;</span>), <span class="at">length.out =</span> n))</span>
+<span id="cb11-4"><a href="#cb11-4" tabindex="-1"></a>categorical_data<span class="sc">$</span>c3 <span class="ot">&lt;-</span> <span class="fu">factor</span>(<span class="fu">rep</span>(<span class="fu">c</span>(<span class="st">&quot;C&quot;</span>, <span class="st">&quot;A&quot;</span>, <span class="st">&quot;B&quot;</span>), <span class="at">length.out =</span> n))</span>
+<span id="cb11-5"><a href="#cb11-5" tabindex="-1"></a></span>
+<span id="cb11-6"><a href="#cb11-6" tabindex="-1"></a>conditional_rules <span class="ot">&lt;-</span> validate<span class="sc">::</span><span class="fu">validator</span>(</span>
+<span id="cb11-7"><a href="#cb11-7" tabindex="-1"></a>  amount <span class="sc">&gt;=</span> lower,</span>
+<span id="cb11-8"><a href="#cb11-8" tabindex="-1"></a>  amount <span class="sc">&lt;=</span> upper,</span>
+<span id="cb11-9"><a href="#cb11-9" tabindex="-1"></a>  amount <span class="sc">&gt;=</span> <span class="dv">0</span>,</span>
+<span id="cb11-10"><a href="#cb11-10" tabindex="-1"></a>  lower <span class="sc">&lt;=</span> upper,</span>
+<span id="cb11-11"><a href="#cb11-11" tabindex="-1"></a>  (c1 <span class="sc">==</span> <span class="st">&quot;A&quot;</span>) <span class="sc">+</span> (c2 <span class="sc">==</span> <span class="st">&quot;A&quot;</span>) <span class="sc">+</span> (c3 <span class="sc">==</span> <span class="st">&quot;A&quot;</span>) <span class="sc">&lt;=</span> <span class="dv">2</span>,</span>
+<span id="cb11-12"><a href="#cb11-12" tabindex="-1"></a>  <span class="cf">if</span> (c1 <span class="sc">==</span> <span class="st">&quot;A&quot;</span>) amount <span class="sc">&gt;=</span> <span class="dv">2</span></span>
+<span id="cb11-13"><a href="#cb11-13" tabindex="-1"></a>)</span>
+<span id="cb11-14"><a href="#cb11-14" tabindex="-1"></a></span>
+<span id="cb11-15"><a href="#cb11-15" tabindex="-1"></a><span class="co"># The categorical count rule concerns only observed, fixed predictors.</span></span>
+<span id="cb11-16"><a href="#cb11-16" tabindex="-1"></a>fixed_category_rules <span class="ot">&lt;-</span> validate<span class="sc">::</span><span class="fu">validator</span>(</span>
+<span id="cb11-17"><a href="#cb11-17" tabindex="-1"></a>  (c1 <span class="sc">==</span> <span class="st">&quot;A&quot;</span>) <span class="sc">+</span> (c2 <span class="sc">==</span> <span class="st">&quot;A&quot;</span>) <span class="sc">+</span> (c3 <span class="sc">==</span> <span class="st">&quot;A&quot;</span>) <span class="sc">&lt;=</span> <span class="dv">2</span></span>
+<span id="cb11-18"><a href="#cb11-18" tabindex="-1"></a>)</span>
+<span id="cb11-19"><a href="#cb11-19" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">all</span>(validate<span class="sc">::</span><span class="fu">values</span>(validate<span class="sc">::</span><span class="fu">confront</span>(</span>
+<span id="cb11-20"><a href="#cb11-20" tabindex="-1"></a>  categorical_data, fixed_category_rules</span>
+<span id="cb11-21"><a href="#cb11-21" tabindex="-1"></a>))))</span>
+<span id="cb11-22"><a href="#cb11-22" tabindex="-1"></a>conditional_final_rules <span class="ot">&lt;-</span> validate<span class="sc">::</span><span class="fu">validator</span>(</span>
+<span id="cb11-23"><a href="#cb11-23" tabindex="-1"></a>  amount <span class="sc">&gt;=</span> lower,</span>
+<span id="cb11-24"><a href="#cb11-24" tabindex="-1"></a>  amount <span class="sc">&lt;=</span> upper,</span>
+<span id="cb11-25"><a href="#cb11-25" tabindex="-1"></a>  amount <span class="sc">&gt;=</span> <span class="dv">0</span>,</span>
+<span id="cb11-26"><a href="#cb11-26" tabindex="-1"></a>  lower <span class="sc">&lt;=</span> upper,</span>
+<span id="cb11-27"><a href="#cb11-27" tabindex="-1"></a>  <span class="cf">if</span> (c1 <span class="sc">==</span> <span class="st">&quot;A&quot;</span>) amount <span class="sc">&gt;=</span> <span class="dv">2</span></span>
+<span id="cb11-28"><a href="#cb11-28" tabindex="-1"></a>)</span>
+<span id="cb11-29"><a href="#cb11-29" tabindex="-1"></a></span>
+<span id="cb11-30"><a href="#cb11-30" tabindex="-1"></a>categorical_imp <span class="ot">&lt;-</span> <span class="fu">vimpute</span>(</span>
+<span id="cb11-31"><a href="#cb11-31" tabindex="-1"></a>  categorical_data,</span>
+<span id="cb11-32"><a href="#cb11-32" tabindex="-1"></a>  <span class="at">method =</span> <span class="fu">list</span>(<span class="at">amount =</span> <span class="st">&quot;restricted&quot;</span>),</span>
+<span id="cb11-33"><a href="#cb11-33" tabindex="-1"></a>  <span class="at">pmm =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb11-34"><a href="#cb11-34" tabindex="-1"></a>  <span class="at">sequential =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb11-35"><a href="#cb11-35" tabindex="-1"></a>  <span class="at">edit_rules =</span> conditional_final_rules,</span>
+<span id="cb11-36"><a href="#cb11-36" tabindex="-1"></a>  <span class="at">learner_params =</span> <span class="fu">list</span>(<span class="at">amount =</span> <span class="fu">list</span>(<span class="at">rules =</span> conditional_rules))</span>
+<span id="cb11-37"><a href="#cb11-37" tabindex="-1"></a>)</span>
+<span id="cb11-38"><a href="#cb11-38" tabindex="-1"></a></span>
+<span id="cb11-39"><a href="#cb11-39" tabindex="-1"></a><span class="fu">all</span>(validate<span class="sc">::</span><span class="fu">values</span>(validate<span class="sc">::</span><span class="fu">confront</span>(categorical_imp, conditional_rules)))</span></code></pre></div>
+<p>The original categorical count rule remains in the restricted
+learner’s validator. Its sum of categorical comparisons is not supported
+by the generic linear parser, so we check it separately before
+imputation. The final projector uses the numeric bounds and the
+conditional rule, whose condition depends on an observed categorical
+value.</p>
+</div>
+<div id="formula-control" class="section level2">
+<h2>Formula Control</h2>
+<p><code>formula</code> can be used with
+<code>method = &quot;restricted&quot;</code> to choose the predictors in the
+regression model while the edit rules still constrain the final
+predictions. The left-hand side must be the untransformed target
+variable.</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a>n_formula <span class="ot">&lt;-</span> <span class="dv">80</span><span class="dt">L</span></span>
+<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a>formula_data <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb12-3"><a href="#cb12-3" tabindex="-1"></a>  <span class="at">y =</span> <span class="dv">10</span> <span class="sc">+</span> <span class="dv">2</span> <span class="sc">*</span> <span class="fu">seq_len</span>(n_formula),</span>
+<span id="cb12-4"><a href="#cb12-4" tabindex="-1"></a>  <span class="at">x_signal =</span> <span class="fu">seq_len</span>(n_formula),</span>
+<span id="cb12-5"><a href="#cb12-5" tabindex="-1"></a>  <span class="at">x_noise =</span> <span class="dv">10</span> <span class="sc">+</span> <span class="dv">2</span> <span class="sc">*</span> <span class="fu">seq_len</span>(n_formula),</span>
+<span id="cb12-6"><a href="#cb12-6" tabindex="-1"></a>  <span class="at">lower =</span> <span class="dv">0</span>,</span>
+<span id="cb12-7"><a href="#cb12-7" tabindex="-1"></a>  <span class="at">upper =</span> <span class="dv">200</span></span>
+<span id="cb12-8"><a href="#cb12-8" tabindex="-1"></a>)</span>
+<span id="cb12-9"><a href="#cb12-9" tabindex="-1"></a></span>
+<span id="cb12-10"><a href="#cb12-10" tabindex="-1"></a>formula_missing_idx <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">12</span><span class="dt">L</span>, <span class="dv">24</span><span class="dt">L</span>, <span class="dv">36</span><span class="dt">L</span>)</span>
+<span id="cb12-11"><a href="#cb12-11" tabindex="-1"></a>expected_y <span class="ot">&lt;-</span> formula_data<span class="sc">$</span>y[formula_missing_idx]</span>
+<span id="cb12-12"><a href="#cb12-12" tabindex="-1"></a>formula_data<span class="sc">$</span>y[formula_missing_idx] <span class="ot">&lt;-</span> <span class="cn">NA_real_</span></span>
+<span id="cb12-13"><a href="#cb12-13" tabindex="-1"></a>formula_data<span class="sc">$</span>x_noise[formula_missing_idx] <span class="ot">&lt;-</span> <span class="sc">-</span><span class="dv">1000</span></span>
+<span id="cb12-14"><a href="#cb12-14" tabindex="-1"></a></span>
+<span id="cb12-15"><a href="#cb12-15" tabindex="-1"></a>formula_rules <span class="ot">&lt;-</span> validate<span class="sc">::</span><span class="fu">validator</span>(y <span class="sc">&gt;=</span> lower, y <span class="sc">&lt;=</span> upper, lower <span class="sc">&lt;=</span> upper)</span>
+<span id="cb12-16"><a href="#cb12-16" tabindex="-1"></a></span>
+<span id="cb12-17"><a href="#cb12-17" tabindex="-1"></a>formula_imp <span class="ot">&lt;-</span> <span class="fu">vimpute</span>(</span>
+<span id="cb12-18"><a href="#cb12-18" tabindex="-1"></a>  formula_data,</span>
+<span id="cb12-19"><a href="#cb12-19" tabindex="-1"></a>  <span class="at">method =</span> <span class="fu">list</span>(<span class="at">y =</span> <span class="st">&quot;restricted&quot;</span>),</span>
+<span id="cb12-20"><a href="#cb12-20" tabindex="-1"></a>  <span class="at">formula =</span> <span class="fu">list</span>(<span class="at">y =</span> y <span class="sc">~</span> x_signal),</span>
+<span id="cb12-21"><a href="#cb12-21" tabindex="-1"></a>  <span class="at">pmm =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb12-22"><a href="#cb12-22" tabindex="-1"></a>  <span class="at">sequential =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb12-23"><a href="#cb12-23" tabindex="-1"></a>  <span class="at">edit_rules =</span> formula_rules,</span>
+<span id="cb12-24"><a href="#cb12-24" tabindex="-1"></a>  <span class="at">learner_params =</span> <span class="fu">list</span>(<span class="at">y =</span> <span class="fu">list</span>(<span class="at">rules =</span> formula_rules))</span>
+<span id="cb12-25"><a href="#cb12-25" tabindex="-1"></a>)</span>
+<span id="cb12-26"><a href="#cb12-26" tabindex="-1"></a></span>
+<span id="cb12-27"><a href="#cb12-27" tabindex="-1"></a>formula_imp[formula_missing_idx, <span class="fu">c</span>(<span class="st">&quot;y&quot;</span>, <span class="st">&quot;x_signal&quot;</span>, <span class="st">&quot;x_noise&quot;</span>, <span class="st">&quot;y_imp&quot;</span>)]</span>
+<span id="cb12-28"><a href="#cb12-28" tabindex="-1"></a><span class="fu">max</span>(<span class="fu">abs</span>(formula_imp<span class="sc">$</span>y[formula_missing_idx] <span class="sc">-</span> expected_y))</span></code></pre></div>
+</div>
+<div id="robust-restricted-regression" class="section level2">
+<h2>Robust Restricted Regression</h2>
+<p>Set <code>robust = TRUE</code> to use a Huber loss instead of
+ordinary least squares. This is helpful when the observed data contain
+influential outliers but the final imputed values must still obey the
+edit rules.</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a>robust_rules <span class="ot">&lt;-</span> validate<span class="sc">::</span><span class="fu">validator</span>(y <span class="sc">&gt;=</span> <span class="dv">0</span>)</span>
+<span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a></span>
+<span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a>outlier_data <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb13-4"><a href="#cb13-4" tabindex="-1"></a>  <span class="at">x =</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">21</span>,</span>
+<span id="cb13-5"><a href="#cb13-5" tabindex="-1"></a>  <span class="at">y =</span> <span class="dv">1</span> <span class="sc">+</span> <span class="dv">2</span> <span class="sc">*</span> (<span class="dv">0</span><span class="sc">:</span><span class="dv">21</span>)</span>
+<span id="cb13-6"><a href="#cb13-6" tabindex="-1"></a>)</span>
+<span id="cb13-7"><a href="#cb13-7" tabindex="-1"></a>outlier_data<span class="sc">$</span>y[<span class="dv">21</span><span class="dt">L</span>] <span class="ot">&lt;-</span> <span class="dv">500</span></span>
+<span id="cb13-8"><a href="#cb13-8" tabindex="-1"></a>outlier_data<span class="sc">$</span>y[<span class="dv">22</span><span class="dt">L</span>] <span class="ot">&lt;-</span> <span class="cn">NA_real_</span></span>
+<span id="cb13-9"><a href="#cb13-9" tabindex="-1"></a></span>
+<span id="cb13-10"><a href="#cb13-10" tabindex="-1"></a>ordinary_imp <span class="ot">&lt;-</span> <span class="fu">vimpute</span>(</span>
+<span id="cb13-11"><a href="#cb13-11" tabindex="-1"></a>  outlier_data,</span>
+<span id="cb13-12"><a href="#cb13-12" tabindex="-1"></a>  <span class="at">method =</span> <span class="fu">list</span>(<span class="at">y =</span> <span class="st">&quot;restricted&quot;</span>),</span>
+<span id="cb13-13"><a href="#cb13-13" tabindex="-1"></a>  <span class="at">formula =</span> <span class="fu">list</span>(<span class="at">y =</span> y <span class="sc">~</span> x),</span>
+<span id="cb13-14"><a href="#cb13-14" tabindex="-1"></a>  <span class="at">pmm =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb13-15"><a href="#cb13-15" tabindex="-1"></a>  <span class="at">sequential =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb13-16"><a href="#cb13-16" tabindex="-1"></a>  <span class="at">edit_rules =</span> robust_rules,</span>
+<span id="cb13-17"><a href="#cb13-17" tabindex="-1"></a>  <span class="at">learner_params =</span> <span class="fu">list</span>(<span class="at">y =</span> <span class="fu">list</span>(<span class="at">rules =</span> robust_rules))</span>
+<span id="cb13-18"><a href="#cb13-18" tabindex="-1"></a>)</span>
+<span id="cb13-19"><a href="#cb13-19" tabindex="-1"></a></span>
+<span id="cb13-20"><a href="#cb13-20" tabindex="-1"></a>robust_imp <span class="ot">&lt;-</span> <span class="fu">vimpute</span>(</span>
+<span id="cb13-21"><a href="#cb13-21" tabindex="-1"></a>  outlier_data,</span>
+<span id="cb13-22"><a href="#cb13-22" tabindex="-1"></a>  <span class="at">method =</span> <span class="fu">list</span>(<span class="at">y =</span> <span class="st">&quot;restricted&quot;</span>),</span>
+<span id="cb13-23"><a href="#cb13-23" tabindex="-1"></a>  <span class="at">formula =</span> <span class="fu">list</span>(<span class="at">y =</span> y <span class="sc">~</span> x),</span>
+<span id="cb13-24"><a href="#cb13-24" tabindex="-1"></a>  <span class="at">pmm =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb13-25"><a href="#cb13-25" tabindex="-1"></a>  <span class="at">sequential =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb13-26"><a href="#cb13-26" tabindex="-1"></a>  <span class="at">edit_rules =</span> robust_rules,</span>
+<span id="cb13-27"><a href="#cb13-27" tabindex="-1"></a>  <span class="at">learner_params =</span> <span class="fu">list</span>(<span class="at">y =</span> <span class="fu">list</span>(</span>
+<span id="cb13-28"><a href="#cb13-28" tabindex="-1"></a>    <span class="at">rules =</span> robust_rules,</span>
+<span id="cb13-29"><a href="#cb13-29" tabindex="-1"></a>    <span class="at">robust =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb13-30"><a href="#cb13-30" tabindex="-1"></a>    <span class="at">huber_k =</span> <span class="fl">1.345</span></span>
+<span id="cb13-31"><a href="#cb13-31" tabindex="-1"></a>  ))</span>
+<span id="cb13-32"><a href="#cb13-32" tabindex="-1"></a>)</span>
+<span id="cb13-33"><a href="#cb13-33" tabindex="-1"></a></span>
+<span id="cb13-34"><a href="#cb13-34" tabindex="-1"></a><span class="fu">c</span>(</span>
+<span id="cb13-35"><a href="#cb13-35" tabindex="-1"></a>  <span class="at">ordinary =</span> ordinary_imp<span class="sc">$</span>y[<span class="dv">22</span><span class="dt">L</span>],</span>
+<span id="cb13-36"><a href="#cb13-36" tabindex="-1"></a>  <span class="at">robust =</span> robust_imp<span class="sc">$</span>y[<span class="dv">22</span><span class="dt">L</span>],</span>
+<span id="cb13-37"><a href="#cb13-37" tabindex="-1"></a>  <span class="at">expected_without_outlier =</span> <span class="dv">43</span></span>
+<span id="cb13-38"><a href="#cb13-38" tabindex="-1"></a>)</span></code></pre></div>
+</div>
+<div id="synthetic-lse-data" class="section level2">
+<h2>Synthetic LSE Data</h2>
+<p>The package includes <code>lse_synthetic</code> and
+<code>lse_synthetic_rules</code>, a compact synthetic
+business-statistics example with many linear edit rules. The rules ship
+as plain data frames of rule text (so the data set does not depend on
+<code>validate</code>); <code>validate::validator(.data = )</code> turns
+a rule set into a validator. The example uses 80 records and keeps the
+original coefficient-restricted workflow, without generic
+<code>edit_rules</code>. It includes integer employee counts, which the
+generic continuous projector cannot adjust. The larger example below
+keeps the employee counts observed and masks only continuous
+amounts.</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a><span class="fu">data</span>(<span class="st">&quot;lse_synthetic&quot;</span>, <span class="at">package =</span> <span class="st">&quot;VIM&quot;</span>)</span>
+<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a><span class="fu">data</span>(<span class="st">&quot;lse_synthetic_rules&quot;</span>, <span class="at">package =</span> <span class="st">&quot;VIM&quot;</span>)</span>
+<span id="cb14-3"><a href="#cb14-3" tabindex="-1"></a></span>
+<span id="cb14-4"><a href="#cb14-4" tabindex="-1"></a>lse_rules <span class="ot">&lt;-</span> validate<span class="sc">::</span><span class="fu">validator</span>(<span class="at">.data =</span> lse_synthetic_rules<span class="sc">$</span>edit)</span>
+<span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a></span>
+<span id="cb14-6"><a href="#cb14-6" tabindex="-1"></a>numeric_cols <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
+<span id="cb14-7"><a href="#cb14-7" tabindex="-1"></a>  <span class="st">&quot;persons_employed&quot;</span>,</span>
+<span id="cb14-8"><a href="#cb14-8" tabindex="-1"></a>  <span class="st">&quot;employees_paid&quot;</span>,</span>
+<span id="cb14-9"><a href="#cb14-9" tabindex="-1"></a>  <span class="st">&quot;self_employed&quot;</span>,</span>
+<span id="cb14-10"><a href="#cb14-10" tabindex="-1"></a>  <span class="st">&quot;employees_male&quot;</span>,</span>
+<span id="cb14-11"><a href="#cb14-11" tabindex="-1"></a>  <span class="st">&quot;employees_female&quot;</span>,</span>
+<span id="cb14-12"><a href="#cb14-12" tabindex="-1"></a>  <span class="st">&quot;employees_blue_collar&quot;</span>,</span>
+<span id="cb14-13"><a href="#cb14-13" tabindex="-1"></a>  <span class="st">&quot;employees_white_collar&quot;</span>,</span>
+<span id="cb14-14"><a href="#cb14-14" tabindex="-1"></a>  <span class="st">&quot;apprentices&quot;</span>,</span>
+<span id="cb14-15"><a href="#cb14-15" tabindex="-1"></a>  <span class="st">&quot;marginal_employees&quot;</span>,</span>
+<span id="cb14-16"><a href="#cb14-16" tabindex="-1"></a>  <span class="st">&quot;turnover_total&quot;</span>,</span>
+<span id="cb14-17"><a href="#cb14-17" tabindex="-1"></a>  <span class="st">&quot;turnover_domestic&quot;</span>,</span>
+<span id="cb14-18"><a href="#cb14-18" tabindex="-1"></a>  <span class="st">&quot;turnover_exports&quot;</span>,</span>
+<span id="cb14-19"><a href="#cb14-19" tabindex="-1"></a>  <span class="st">&quot;e_commerce_turnover&quot;</span>,</span>
+<span id="cb14-20"><a href="#cb14-20" tabindex="-1"></a>  <span class="st">&quot;material_costs&quot;</span>,</span>
+<span id="cb14-21"><a href="#cb14-21" tabindex="-1"></a>  <span class="st">&quot;purchased_services&quot;</span>,</span>
+<span id="cb14-22"><a href="#cb14-22" tabindex="-1"></a>  <span class="st">&quot;rents_leasing&quot;</span>,</span>
+<span id="cb14-23"><a href="#cb14-23" tabindex="-1"></a>  <span class="st">&quot;other_operating_expense&quot;</span>,</span>
+<span id="cb14-24"><a href="#cb14-24" tabindex="-1"></a>  <span class="st">&quot;intermediate_consumption&quot;</span>,</span>
+<span id="cb14-25"><a href="#cb14-25" tabindex="-1"></a>  <span class="st">&quot;gross_value_added&quot;</span>,</span>
+<span id="cb14-26"><a href="#cb14-26" tabindex="-1"></a>  <span class="st">&quot;personnel_costs&quot;</span>,</span>
+<span id="cb14-27"><a href="#cb14-27" tabindex="-1"></a>  <span class="st">&quot;wages_salaries&quot;</span>,</span>
+<span id="cb14-28"><a href="#cb14-28" tabindex="-1"></a>  <span class="st">&quot;social_security_costs&quot;</span>,</span>
+<span id="cb14-29"><a href="#cb14-29" tabindex="-1"></a>  <span class="st">&quot;other_personnel_costs&quot;</span>,</span>
+<span id="cb14-30"><a href="#cb14-30" tabindex="-1"></a>  <span class="st">&quot;gross_operating_surplus&quot;</span>,</span>
+<span id="cb14-31"><a href="#cb14-31" tabindex="-1"></a>  <span class="st">&quot;investments_tangible&quot;</span>,</span>
+<span id="cb14-32"><a href="#cb14-32" tabindex="-1"></a>  <span class="st">&quot;investment_machinery&quot;</span>,</span>
+<span id="cb14-33"><a href="#cb14-33" tabindex="-1"></a>  <span class="st">&quot;investment_buildings&quot;</span>,</span>
+<span id="cb14-34"><a href="#cb14-34" tabindex="-1"></a>  <span class="st">&quot;investment_software&quot;</span></span>
+<span id="cb14-35"><a href="#cb14-35" tabindex="-1"></a>)</span>
+<span id="cb14-36"><a href="#cb14-36" tabindex="-1"></a></span>
+<span id="cb14-37"><a href="#cb14-37" tabindex="-1"></a>edit_cols <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
+<span id="cb14-38"><a href="#cb14-38" tabindex="-1"></a>  <span class="st">&quot;reporting_year&quot;</span>,</span>
+<span id="cb14-39"><a href="#cb14-39" tabindex="-1"></a>  <span class="st">&quot;onace_section&quot;</span>,</span>
+<span id="cb14-40"><a href="#cb14-40" tabindex="-1"></a>  <span class="st">&quot;onace_group&quot;</span>,</span>
+<span id="cb14-41"><a href="#cb14-41" tabindex="-1"></a>  <span class="st">&quot;nuts2&quot;</span>,</span>
+<span id="cb14-42"><a href="#cb14-42" tabindex="-1"></a>  <span class="st">&quot;data_source&quot;</span>,</span>
+<span id="cb14-43"><a href="#cb14-43" tabindex="-1"></a>  <span class="st">&quot;survey_mode&quot;</span>,</span>
+<span id="cb14-44"><a href="#cb14-44" tabindex="-1"></a>  <span class="st">&quot;employment_size_class&quot;</span>,</span>
+<span id="cb14-45"><a href="#cb14-45" tabindex="-1"></a>  <span class="st">&quot;turnover_size_class&quot;</span>,</span>
+<span id="cb14-46"><a href="#cb14-46" tabindex="-1"></a>  numeric_cols</span>
+<span id="cb14-47"><a href="#cb14-47" tabindex="-1"></a>)</span>
+<span id="cb14-48"><a href="#cb14-48" tabindex="-1"></a></span>
+<span id="cb14-49"><a href="#cb14-49" tabindex="-1"></a>lse_complete <span class="ot">&lt;-</span> lse_synthetic[<span class="fu">seq_len</span>(<span class="dv">80</span><span class="dt">L</span>), edit_cols]</span>
+<span id="cb14-50"><a href="#cb14-50" tabindex="-1"></a></span>
+<span id="cb14-51"><a href="#cb14-51" tabindex="-1"></a>missing_map <span class="ot">&lt;-</span> <span class="fu">list</span>(</span>
+<span id="cb14-52"><a href="#cb14-52" tabindex="-1"></a>  <span class="at">turnover_total =</span> <span class="fu">c</span>(<span class="dv">2</span><span class="dt">L</span>, <span class="dv">15</span><span class="dt">L</span>),</span>
+<span id="cb14-53"><a href="#cb14-53" tabindex="-1"></a>  <span class="at">intermediate_consumption =</span> <span class="fu">c</span>(<span class="dv">13</span><span class="dt">L</span>, <span class="dv">18</span><span class="dt">L</span>),</span>
+<span id="cb14-54"><a href="#cb14-54" tabindex="-1"></a>  <span class="at">gross_value_added =</span> <span class="fu">c</span>(<span class="dv">24</span><span class="dt">L</span>, <span class="dv">31</span><span class="dt">L</span>),</span>
+<span id="cb14-55"><a href="#cb14-55" tabindex="-1"></a>  <span class="at">personnel_costs =</span> <span class="fu">c</span>(<span class="dv">39</span><span class="dt">L</span>, <span class="dv">45</span><span class="dt">L</span>),</span>
+<span id="cb14-56"><a href="#cb14-56" tabindex="-1"></a>  <span class="at">investments_tangible =</span> <span class="fu">c</span>(<span class="dv">52</span><span class="dt">L</span>, <span class="dv">60</span><span class="dt">L</span>)</span>
+<span id="cb14-57"><a href="#cb14-57" tabindex="-1"></a>)</span>
+<span id="cb14-58"><a href="#cb14-58" tabindex="-1"></a></span>
+<span id="cb14-59"><a href="#cb14-59" tabindex="-1"></a>lse_missing <span class="ot">&lt;-</span> lse_complete</span>
+<span id="cb14-60"><a href="#cb14-60" tabindex="-1"></a><span class="cf">for</span> (var <span class="cf">in</span> <span class="fu">names</span>(missing_map)) {</span>
+<span id="cb14-61"><a href="#cb14-61" tabindex="-1"></a>  lse_missing[missing_map[[var]], var] <span class="ot">&lt;-</span> <span class="cn">NA_real_</span></span>
+<span id="cb14-62"><a href="#cb14-62" tabindex="-1"></a>}</span>
+<span id="cb14-63"><a href="#cb14-63" tabindex="-1"></a></span>
+<span id="cb14-64"><a href="#cb14-64" tabindex="-1"></a>restricted_formulas <span class="ot">&lt;-</span> <span class="fu">setNames</span>(</span>
+<span id="cb14-65"><a href="#cb14-65" tabindex="-1"></a>  <span class="fu">lapply</span>(<span class="fu">names</span>(missing_map), <span class="cf">function</span>(var) {</span>
+<span id="cb14-66"><a href="#cb14-66" tabindex="-1"></a>    stats<span class="sc">::</span><span class="fu">reformulate</span>(<span class="fu">setdiff</span>(numeric_cols, var), <span class="at">response =</span> var)</span>
+<span id="cb14-67"><a href="#cb14-67" tabindex="-1"></a>  }),</span>
+<span id="cb14-68"><a href="#cb14-68" tabindex="-1"></a>  <span class="fu">names</span>(missing_map)</span>
+<span id="cb14-69"><a href="#cb14-69" tabindex="-1"></a>)</span>
+<span id="cb14-70"><a href="#cb14-70" tabindex="-1"></a></span>
+<span id="cb14-71"><a href="#cb14-71" tabindex="-1"></a>lse_imp <span class="ot">&lt;-</span> <span class="fu">vimpute</span>(</span>
+<span id="cb14-72"><a href="#cb14-72" tabindex="-1"></a>  lse_missing,</span>
+<span id="cb14-73"><a href="#cb14-73" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">&quot;restricted&quot;</span>,</span>
+<span id="cb14-74"><a href="#cb14-74" tabindex="-1"></a>  <span class="at">formula =</span> restricted_formulas,</span>
+<span id="cb14-75"><a href="#cb14-75" tabindex="-1"></a>  <span class="at">pmm =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb14-76"><a href="#cb14-76" tabindex="-1"></a>  <span class="at">sequential =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb14-77"><a href="#cb14-77" tabindex="-1"></a>  <span class="at">learner_params =</span> <span class="fu">list</span>(</span>
+<span id="cb14-78"><a href="#cb14-78" tabindex="-1"></a>    <span class="at">restricted =</span> <span class="fu">list</span>(</span>
+<span id="cb14-79"><a href="#cb14-79" tabindex="-1"></a>      <span class="at">rules =</span> lse_rules,</span>
+<span id="cb14-80"><a href="#cb14-80" tabindex="-1"></a>      <span class="at">save_optimization_problem =</span> <span class="cn">TRUE</span></span>
+<span id="cb14-81"><a href="#cb14-81" tabindex="-1"></a>    )</span>
+<span id="cb14-82"><a href="#cb14-82" tabindex="-1"></a>  )</span>
+<span id="cb14-83"><a href="#cb14-83" tabindex="-1"></a>)</span>
+<span id="cb14-84"><a href="#cb14-84" tabindex="-1"></a></span>
+<span id="cb14-85"><a href="#cb14-85" tabindex="-1"></a>lse_completed <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(lse_imp)[, edit_cols, drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb14-86"><a href="#cb14-86" tabindex="-1"></a></span>
+<span id="cb14-87"><a href="#cb14-87" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">as.data.frame</span>(lse_imp)[<span class="fu">paste0</span>(<span class="fu">names</span>(missing_map), <span class="st">&quot;_imp&quot;</span>)])</span>
+<span id="cb14-88"><a href="#cb14-88" tabindex="-1"></a><span class="fu">all</span>(validate<span class="sc">::</span><span class="fu">values</span>(validate<span class="sc">::</span><span class="fu">confront</span>(lse_completed, lse_rules)))</span>
+<span id="cb14-89"><a href="#cb14-89" tabindex="-1"></a><span class="fu">sort</span>(<span class="fu">names</span>(<span class="fu">attr</span>(lse_imp, <span class="st">&quot;restricted_optimization_problems&quot;</span>)))</span></code></pre></div>
+<div id="linked-missing-values-in-10000-records" class="section level3">
+<h3>Linked missing values in 10,000 records</h3>
+<p>In the next example the same 200 businesses are missing turnover,
+intermediate consumption and personnel costs. Gross value added is
+observed, so the edit
+<code>gross_value_added == turnover_total - intermediate_consumption</code>
+links two missing cells in every affected row. The observed turnover
+components, cost components and payroll components determine the three
+totals. This lets us check recovery against the held-out values as well
+as compliance with the edits.</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a>targets <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;turnover_total&quot;</span>, <span class="st">&quot;intermediate_consumption&quot;</span>, <span class="st">&quot;personnel_costs&quot;</span>)</span>
+<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a>original <span class="ot">&lt;-</span> lse_synthetic[<span class="fu">seq_len</span>(<span class="dv">10000</span><span class="dt">L</span>), edit_cols]</span>
+<span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">20260630</span>)</span>
+<span id="cb15-4"><a href="#cb15-4" tabindex="-1"></a>rows <span class="ot">&lt;-</span> <span class="fu">sample.int</span>(<span class="fu">nrow</span>(original), <span class="dv">600</span><span class="dt">L</span>)[<span class="fu">seq_len</span>(<span class="dv">200</span><span class="dt">L</span>)]</span>
+<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a>masked <span class="ot">&lt;-</span> original</span>
+<span id="cb15-6"><a href="#cb15-6" tabindex="-1"></a>masked[rows, targets] <span class="ot">&lt;-</span> <span class="cn">NA_real_</span></span></code></pre></div>
+<p>Run both restricted fits with the formulas defined above. On this
+mask the shared fit raises <strong>“Restricted regression equality
+constraints are inconsistent.”</strong> The per-observation fit fills
+all 600 cells.</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" tabindex="-1"></a>fit_restricted <span class="ot">&lt;-</span> <span class="cf">function</span>(per_observation) {</span>
+<span id="cb16-2"><a href="#cb16-2" tabindex="-1"></a>  <span class="fu">vimpute</span>(</span>
+<span id="cb16-3"><a href="#cb16-3" tabindex="-1"></a>    masked, <span class="at">method =</span> <span class="st">&quot;restricted&quot;</span>, <span class="at">formula =</span> restricted_formulas[targets],</span>
+<span id="cb16-4"><a href="#cb16-4" tabindex="-1"></a>    <span class="at">pmm =</span> <span class="cn">FALSE</span>, <span class="at">sequential =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb16-5"><a href="#cb16-5" tabindex="-1"></a>    <span class="at">learner_params =</span> <span class="fu">list</span>(<span class="at">restricted =</span> <span class="fu">list</span>(</span>
+<span id="cb16-6"><a href="#cb16-6" tabindex="-1"></a>      <span class="at">rules =</span> lse_rules, <span class="at">per_observation =</span> per_observation</span>
+<span id="cb16-7"><a href="#cb16-7" tabindex="-1"></a>    ))</span>
+<span id="cb16-8"><a href="#cb16-8" tabindex="-1"></a>  )</span>
+<span id="cb16-9"><a href="#cb16-9" tabindex="-1"></a>}</span>
+<span id="cb16-10"><a href="#cb16-10" tabindex="-1"></a><span class="fu">tryCatch</span>(<span class="fu">fit_restricted</span>(<span class="cn">FALSE</span>), <span class="at">error =</span> conditionMessage)</span>
+<span id="cb16-11"><a href="#cb16-11" tabindex="-1"></a>row_fit <span class="ot">&lt;-</span> <span class="fu">fit_restricted</span>(<span class="cn">TRUE</span>)</span></code></pre></div>
+<p>For ranger, pass the same validator through <code>edit_rules</code>.
+After the forest predicts all three amounts, the projector adjusts the
+missing cells jointly within each row. The observed industry code also
+participates in the full validator through the membership rule using
+<code>setdiff(LETTERS[2:19], &quot;O&quot;)</code>.</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" tabindex="-1"></a>forest_fit <span class="ot">&lt;-</span> <span class="fu">vimpute</span>(</span>
+<span id="cb17-2"><a href="#cb17-2" tabindex="-1"></a>  masked, <span class="at">method =</span> <span class="st">&quot;ranger&quot;</span>, <span class="at">edit_rules =</span> lse_rules,</span>
+<span id="cb17-3"><a href="#cb17-3" tabindex="-1"></a>  <span class="at">learner_params =</span> <span class="fu">list</span>(<span class="at">ranger =</span> <span class="fu">list</span>(<span class="at">num.trees =</span> <span class="dv">15</span><span class="dt">L</span>, <span class="at">num.threads =</span> <span class="dv">1</span><span class="dt">L</span>)),</span>
+<span id="cb17-4"><a href="#cb17-4" tabindex="-1"></a>  <span class="at">pmm =</span> <span class="cn">FALSE</span>, <span class="at">sequential =</span> <span class="cn">FALSE</span>, <span class="at">seed =</span> <span class="dv">8</span></span>
+<span id="cb17-5"><a href="#cb17-5" tabindex="-1"></a>)</span></code></pre></div>
+<p>Both completed datasets pass all 920,000 record-by-rule checks. The
+following checks also verify that each imputation flag identifies the
+intended row and that each recovered amount matches its held-out value
+within numerical tolerance.</p>
+<div class="sourceCode" id="cb18"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" tabindex="-1"></a><span class="cf">for</span> (fit <span class="cf">in</span> <span class="fu">list</span>(row_fit, forest_fit)) {</span>
+<span id="cb18-2"><a href="#cb18-2" tabindex="-1"></a>  completed <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(fit)</span>
+<span id="cb18-3"><a href="#cb18-3" tabindex="-1"></a>  <span class="cf">for</span> (v <span class="cf">in</span> targets) {</span>
+<span id="cb18-4"><a href="#cb18-4" tabindex="-1"></a>    <span class="fu">stopifnot</span>(</span>
+<span id="cb18-5"><a href="#cb18-5" tabindex="-1"></a>      <span class="fu">identical</span>(<span class="fu">which</span>(completed[[<span class="fu">paste0</span>(v, <span class="st">&quot;_imp&quot;</span>)]]), <span class="fu">sort</span>(rows)),</span>
+<span id="cb18-6"><a href="#cb18-6" tabindex="-1"></a>      <span class="fu">isTRUE</span>(<span class="fu">all.equal</span>(completed[[v]][rows], original[[v]][rows], <span class="at">tolerance =</span> <span class="fl">1e-7</span>))</span>
+<span id="cb18-7"><a href="#cb18-7" tabindex="-1"></a>    )</span>
+<span id="cb18-8"><a href="#cb18-8" tabindex="-1"></a>  }</span>
+<span id="cb18-9"><a href="#cb18-9" tabindex="-1"></a>  checks <span class="ot">&lt;-</span> validate<span class="sc">::</span><span class="fu">values</span>(validate<span class="sc">::</span><span class="fu">confront</span>(completed[edit_cols], lse_rules))</span>
+<span id="cb18-10"><a href="#cb18-10" tabindex="-1"></a>  <span class="fu">stopifnot</span>(<span class="fu">identical</span>(<span class="fu">dim</span>(checks), <span class="fu">c</span>(<span class="dv">10000</span><span class="dt">L</span>, <span class="dv">92</span><span class="dt">L</span>)), <span class="fu">all</span>(checks))</span>
+<span id="cb18-11"><a href="#cb18-11" tabindex="-1"></a>}</span></code></pre></div>
+</div>
+</div>
+<div id="projection-controls" class="section level2">
+<h2>Projection controls</h2>
+<p><code>weights = &quot;equal&quot;</code> measures absolute distances in input
+units. The default <code>&quot;scaled&quot;</code> uses inverse squared observed
+scales (MAD, IQR/1.349, SD, then one). Constant or nearly constant
+variables use one; extreme scales are bounded to avoid overflow. These
+scales do not estimate predictive uncertainty. Cells selected by
+<code>makeNA</code> do not contribute to observed scales. A named
+positive weight vector must cover every eligible numeric variable
+referenced by the edits.</p>
+<div class="sourceCode" id="cb19"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" tabindex="-1"></a>control <span class="ot">&lt;-</span> <span class="fu">vimpute_edit_control</span>(</span>
+<span id="cb19-2"><a href="#cb19-2" tabindex="-1"></a>  <span class="at">weights =</span> <span class="fu">c</span>(<span class="at">turnover_total =</span> <span class="dv">1</span>, <span class="at">turnover_domestic =</span> <span class="dv">2</span>, <span class="at">turnover_exports =</span> <span class="dv">2</span>),</span>
+<span id="cb19-3"><a href="#cb19-3" tabindex="-1"></a>  <span class="at">tolerance =</span> <span class="fl">1e-6</span>, <span class="at">on_infeasible =</span> <span class="st">&quot;error&quot;</span>,</span>
+<span id="cb19-4"><a href="#cb19-4" tabindex="-1"></a>  <span class="at">save_optimization_problem =</span> <span class="cn">TRUE</span></span>
+<span id="cb19-5"><a href="#cb19-5" tabindex="-1"></a>)</span></code></pre></div>
+</div>
+<div id="stochastic-and-multiple-imputation" class="section level2">
+<h2>Stochastic and multiple imputation</h2>
+<p>For other learners, bootstrap, PMM, residual sampling and
+normal-error draws retain their normal behavior before projection.
+Projected PMM values can move away from their donors. Each
+multiple-imputation dataset is projected separately.
+<code>vim_complete()</code> returns completed data with that run’s edit
+diagnostics.</p>
+<div class="sourceCode" id="cb20"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" tabindex="-1"></a>mi <span class="ot">&lt;-</span> <span class="fu">vimpute</span>(business, <span class="at">method =</span> <span class="st">&quot;ranger&quot;</span>, <span class="at">edit_rules =</span> validate<span class="sc">::</span><span class="fu">validator</span>(</span>
+<span id="cb20-2"><a href="#cb20-2" tabindex="-1"></a>    turnover_total <span class="sc">==</span> turnover_domestic <span class="sc">+</span> turnover_exports,</span>
+<span id="cb20-3"><a href="#cb20-3" tabindex="-1"></a>    turnover_domestic <span class="sc">&gt;=</span> <span class="dv">0</span>, turnover_exports <span class="sc">&gt;=</span> <span class="dv">0</span>),</span>
+<span id="cb20-4"><a href="#cb20-4" tabindex="-1"></a>  <span class="at">m =</span> <span class="dv">5</span><span class="dt">L</span>, <span class="at">boot =</span> <span class="cn">TRUE</span>, <span class="at">uncert =</span> <span class="st">&quot;normalerror&quot;</span>, <span class="at">seed =</span> <span class="dv">7</span>)</span>
+<span id="cb20-5"><a href="#cb20-5" tabindex="-1"></a>completed <span class="ot">&lt;-</span> <span class="fu">vim_complete</span>(mi, <span class="dv">1</span>)</span>
+<span id="cb20-6"><a href="#cb20-6" tabindex="-1"></a><span class="fu">attr</span>(completed, <span class="st">&quot;edit_diagnostics&quot;</span>)</span></code></pre></div>
+<p>Deterministic projection can reduce between-imputation variance and
+change the joint distribution. Projection of stochastic imputations is
+not, by itself, a justification for theoretically proper multiple
+imputation.</p>
+</div>
+<div id="diagnostics" class="section level2">
+<h2>Diagnostics</h2>
+<p><code>attr(result, &quot;edit_diagnostics&quot;)</code> reports unique records
+ever adjusted, unique variables adjusted, record counts, solver calls
+and maximum absolute, weighted and rule-residual adjustments.
+<code>per_sweep</code> retains the corresponding sweep summaries.
+Records counted as already satisfying were never adjusted in any sweep.
+With <code>m &gt; 1</code>, the attribute is a list of summaries by
+imputation.</p>
+<p>Saving optimization problems is optional; otherwise no solver
+structures or original stochastic prediction vectors are retained. Saved
+problems are grouped by sweep and include feasible predictions with a
+NULL solver input, as well as record indices, variable names, weights,
+constraint matrices, original predictions, adjusted values, ECOS
+inputs/output/status and residuals. <code>stochastic_predictions</code>
+preserves all eligible numeric cells of that record before projection,
+including cells outside the active edits.
+<code>restricted_optimization_problems</code> remains a separate
+attribute.</p>
+<div class="sourceCode" id="cb21"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" tabindex="-1"></a><span class="fu">attr</span>(result, <span class="st">&quot;edit_diagnostics&quot;</span>)</span>
+<span id="cb21-2"><a href="#cb21-2" tabindex="-1"></a><span class="fu">attr</span>(result, <span class="st">&quot;edit_optimization_problems&quot;</span>)[[<span class="dv">1</span>]][[<span class="dv">1</span>]]</span>
+<span id="cb21-3"><a href="#cb21-3" tabindex="-1"></a><span class="fu">attr</span>(result, <span class="st">&quot;restricted_optimization_problems&quot;</span>)</span></code></pre></div>
+</div>
+<div id="supported-edits-and-limitations" class="section level2">
+<h2>Supported edits and limitations</h2>
+<p>Supported edits are record-wise linear bounds, equalities and
+inequalities, including coefficients determined by fixed values. For
+example, <code>amount &lt;= fixed_rate * observed_total</code> is linear
+after substitution. Conditions must depend only on fixed values.
+Disjunctions are supported when one alternative is determined from fixed
+values, such as <code>industry == &quot;A&quot; | amount &gt;= 0</code>. A
+conditional consequence can contain several jointly applied edits.
+Strict inequalities use an interior margin of twice the absolute
+tolerance.</p>
+<p>The continuous optimizer rejects adjustable integer columns,
+nonlinear edits, conditions depending on adjustable values, and
+unresolved nonconvex or mixed-integer disjunctions. Cross-record or
+aggregate constraints are not supported. Use continuous numeric storage
+only when fractional values are meaningful. Infeasibility or numerical
+failure raises <code>vimpute_edit_error</code>, with the record and rule
+names available on the error condition. No policy for silently retaining
+invalid predictions is provided.</p>
+<p>Formula convenience wrappers apply the same projector jointly after
+assembling their LHS columns. Their RHS missings remain outside
+projection eligibility. <code>tabiclImpute()</code> forwards edit
+arguments directly to <code>vimpute()</code>.</p>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

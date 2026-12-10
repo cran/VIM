@@ -6,6 +6,13 @@ knitr::opts_chunk$set(
   fig.align = "center"
 )
 
+# Cairo PNGs are a fifth smaller than macOS quartz ones (keeps the tarball < 5 MB);
+# probe the device: capabilities("cairo") is TRUE on macOS even without XQuartz
+cairo_ok <- tryCatch({
+  grDevices::png(tempfile(fileext = ".png"), type = "cairo"); grDevices::dev.off(); TRUE
+}, error = function(e) FALSE, warning = function(w) FALSE)
+if (cairo_ok) knitr::opts_chunk$set(dev.args = list(png = list(type = "cairo")))
+
 ## ----setup, message=F---------------------------------------------------------
 library(VIM)
 dataset <- sleep[, c("Dream", "NonD", "BodyWgt", "Span")]

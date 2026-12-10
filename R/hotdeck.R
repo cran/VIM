@@ -36,8 +36,9 @@
 #' status
 #' @return the imputed data set.
 #' @author Alexander Kowarik
-#' @note If the sequential hotdeck does not lead to a suitable,
-#' a random donor in the group will be used.
+#' @note If the sequential search leaves unresolved rows, one eligible donor
+#' is sampled from the group and used for those rows. If `ord_var` was supplied,
+#' a warning is issued when this fallback is used.
 #' @references A. Kowarik, M. Templ (2016) Imputation with
 #' R package VIM.  *Journal of
 #' Statistical Software*, 74(7), 1-16.
@@ -151,9 +152,10 @@ imputeHD <- function(xx,variableX,varTypeX,imp_varX,imp_suffixX,
                      impNAX,makeNAX, ord_varX, donorcond){
   donor_applicable <- OriginalSortingVariable <- weirdandlongname <- UniqueIdForImputation <- NULL#empty init
   J <- function()NULL#empty init
-  xx$UniqueIdForImputation <- 1:nrow(xx)
-  prevKey <- key(xx)
+  xx$UniqueIdForImputation <- seq_len(nrow(xx))
   for(v in variableX){
+    if(!impNAX)
+      setkey(xx,UniqueIdForImputation)
     xx[, donor_applicable := !is.na(xx[[v]])]
     if (!is.null(donorcond)) {
       if(!is.null(donorcond[[match(v,variableX)]])){
@@ -163,30 +165,25 @@ imputeHD <- function(xx,variableX,varTypeX,imp_varX,imp_suffixX,
       }
     }
     if(!impNAX){
-      setkeyv(xx,v)
       if(is.null(makeNAX))
         stop("If impNA=FALSE a list of values to be imputed must be provided.")
-      ## NAs should not be imputed
-      if(varTypeX[v]%in%c("numeric","integer")){
-        NAs <- xx[J(NA_real_),.I,nomatch=FALSE]# get the Index of the NAS
-      }else{
-        NAs <- xx[J(NA_character_),.I,nomatch=FALSE]# get the Index of the NAS
+      # Exclude original NAs without sorting by the target column.
+      originalNAs <- which(is.na(xx[[v]]))
+      if(length(originalNAs)==nrow(xx))
+        next
+      if(length(originalNAs)>0){
+        xxna <- xx[originalNAs]
+        xx <- xx[-originalNAs]
+        keptIds <- xx$UniqueIdForImputation
+        xx$UniqueIdForImputation <- seq_len(nrow(xx))
       }
-      #NAs hold the index of observations with NAs in the current variable
-      if(length(NAs)>0){
-        xxna <- xx[NAs] # move observation to a temp data set
-        xx <- xx[-NAs]  # just keep the non NA obs
-      }else{#if no NA xx is unchanged and xxna is just an empty data.table
-        xxna <- data.table()
-      }
-      setkeyv(xx,prevKey)
-      xx$UniqueIdForImputation <- 1:nrow(xx)
     }
 
     if(!is.null(makeNAX)){
-      # eval(parse(text="xx[xx>1]"))
       setnames(xx,v,"weirdandlongname")
-      xx[weirdandlongname%in%makeNAX[[match(v,variableX)]],weirdandlongname:=NA]
+      # Values recoded as missing must also be removed from the donor pool.
+      xx[weirdandlongname %in% makeNAX[[match(v,variableX)]],
+         `:=`(weirdandlongname = NA, donor_applicable = FALSE)]
       setnames(xx,"weirdandlongname",v)
     }
     setkeyv(xx,v)
@@ -203,9 +200,23 @@ imputeHD <- function(xx,variableX,varTypeX,imp_varX,imp_suffixX,
       impDon <- impPart-1
       impDon[impDon<1] <- impPart[impDon<1]+1
       setkey(xx,UniqueIdForImputation)
-      Don <- data.frame(xx[impDon,v,with=FALSE])[,1]
-
-      TFindex <- xx[impDon, !donor_applicable]
+      donorValues <- xx[[v]]
+      donorEligible <- xx[["donor_applicable"]]
+      # Keep the table-to-data.frame conversion for columns with custom
+      # attributes or subsetting methods.
+      plainFactor <- identical(class(donorValues), "factor") ||
+        identical(class(donorValues), c("ordered", "factor"))
+      useVectors <- is.null(attributes(donorEligible)) &&
+        ((is.atomic(donorValues) && is.null(attributes(donorValues))) ||
+         (plainFactor && identical(attributes(donorValues),
+           list(levels = levels(donorValues), class = class(donorValues)))))
+      if(useVectors){
+        Don <- donorValues[impDon]
+        TFindex <- !donorEligible[impDon]
+      }else{
+        Don <- data.frame(xx[impDon,v,with=FALSE])[,1]
+        TFindex <- xx[impDon, !donor_applicable]
+      }
       TF <- any(TFindex)
       if(TF){
         add <- 2
@@ -217,31 +228,41 @@ imputeHD <- function(xx,variableX,varTypeX,imp_varX,imp_suffixX,
           }
           impDon[TFindex][impDon[TFindex]<1] <- impPart[TFindex][impDon[TFindex]<1]-add+nrow(xx)
           impDon2 <- impDon[TFindex]
-          Don[TFindex] <- data.frame(xx[impDon2,v,with=FALSE])[,1]
-          TFindex[TFindex] <- xx[impDon2, !donor_applicable]
+          if(useVectors){
+            Don[TFindex] <- donorValues[impDon2]
+            TFindex[TFindex] <- !donorEligible[impDon2]
+          }else{
+            Don[TFindex] <- data.frame(xx[impDon2,v,with=FALSE])[,1]
+            TFindex[TFindex] <- xx[impDon2, !donor_applicable]
+          }
           TF <- any(TFindex)
-          if(add>min(50, nrow(xx))){
-            TF <- FALSE
-            
-            # remaining missing values will be set to a random value from the group
-            if(length(Don)>0){
-              if(sum(!TFindex)==0){
-                stop("No donor available for ", v, " in a certain group.")
-              }
-              Don[TFindex] <- Don[!TFindex][sample(sum(!TFindex),1)]    
+          if(TF && add>min(50, nrow(xx))){
+            eligibleRows <- which(donorEligible)
+            if(length(eligibleRows)==0L)
+              stop("No donor available for ", v, " in a certain group.")
+
+            # Use one random donor from the group for the unresolved rows.
+            randomDonor <- eligibleRows[sample.int(length(eligibleRows), 1L)]
+            Don[TFindex] <- if(useVectors){
+              donorValues[randomDonor]
+            }else{
+              data.frame(xx[randomDonor,v,with=FALSE])[,1]
             }
-            
             if(!identical(ord_varX, "RandomVariableForImputationWithHotdeck")){
               warning(paste("For variable",v,"the ordering is ignored for at least one imputation."))
             }
+            break
           }
           add <- add +1
         }
       }
       xx[impPart,v] <- Don
     }
-    if(!impNAX)
+    if(!impNAX && length(originalNAs)>0){
+      # Restore group positions before processing the next target.
+      xx$UniqueIdForImputation <- keptIds[xx$UniqueIdForImputation]
       xx <- rbindlist(list(xx,xxna))
+    }
   }
   xx[,UniqueIdForImputation:=NULL]
   setkey(xx,OriginalSortingVariable)
